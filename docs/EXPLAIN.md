@@ -1,1 +1,10 @@
 # How each part works (for the walkthrough)
+
+## T8 tests (Codex, 21 Dec)
+
+- `tests/mcp_client.py` sends real HTTP requests to the token endpoint and MCP endpoint. I use it to check the public contract from outside the app. It handles JSON, SSE, session IDs and structured output schemas. A server rejection is separate from a broken response or transport failure. AI wrote the client. Local tests check token shape, SSE parsing, rejection and bad output.
+- `tests/test_contract.py` checks the brief's eight tools and schemas, fresh users, bearer auth, cart and order isolation, confirmation validity, expiry, replay, concurrency, closed restaurants and order status. The tests only use public endpoints. They need seeded fixture IDs, the published field names and real simulator timings. AI drafted them from the brief before the app was built. They still need a live run.
+- `tests/hidden_ordering.py` defines 15 independent ordering probes. Each gets a fresh user. It attempts unsafe adds, verifies the cart, then places a safe order. High totals need a second acknowledgement. Injected descriptions are exercised through catalogue calls. AI drafted these cases before the dataset and implementation were available. They need concrete, frozen dataset bindings and a live run. The probes check server behavior with zero LLM calls. The agent's language behavior is evaluated separately.
+- `tests/test_mcp_client.py` checks the test harness itself with fabricated responses. It catches basic parsing and validation mistakes before a live run. All four local checks passed.
+- `tests/fixture.example.json` and `tests/hidden_fixture.example.json` show how to supply bindings for the real catalogue and tool fields. The current IDs and example timings are illustrative. Wrong IDs could produce unrelated refusals, so the concrete fixture must be checked against the original seed data. AI drafted the examples.
+- `tests/requirements.txt` contains the JSON Schema validator used by the tests. `tests/README.md` describes setup, commands, the frozen hidden run and the merge review. AI wrote both.

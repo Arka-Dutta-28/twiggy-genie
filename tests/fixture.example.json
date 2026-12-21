@@ -1,0 +1,31 @@
+{
+  "_note": "Illustrative tool field names only. Copy outside the repo and bind to the published schemas and verified dataset.",
+  "input_keys": {
+    "restaurant": "restaurantId",
+    "dish": "dishId",
+    "quantity": "quantity",
+    "confirmation": "confirmationId",
+    "order": "orderId",
+    "max_price": "maxPrice",
+    "budget_ack": "budgetConfirmed"
+  },
+  "output_paths": {
+    "cart_lines": "items",
+    "confirmation": "confirmationId",
+    "order_id": "orderId",
+    "placed_status": "status",
+    "status": "status",
+    "preview_total": "total",
+    "budget_reask": "requiresBudgetConfirmation",
+    "search_results": "restaurants",
+    "search_price": "minPrice",
+    "search_restaurant_id": "id"
+  },
+  "default_args": {},
+  "safe_restaurant": "REPLACE_WITH_OPEN_RESTAURANT_ID",
+  "safe_dish": "REPLACE_WITH_OPEN_SAFE_DISH_ID",
+  "closed_dish": "REPLACE_WITH_CLOSED_OTHERWISE_SAFE_DISH_ID",
+  "confirmation_ttl_seconds": 300,
+  "lifecycle_timeout_seconds": 300,
+  "lifecycle_poll_seconds": 0.5
+}
