@@ -20,7 +20,7 @@ The tool names, `/mcp`, the bearer token and `POST /api/eval/token` come from th
 
 | Tool | Input | Output | Refuses when |
 |---|---|---|---|
-| `search_restaurants` | all optional: `query` (str: dish name, cuisine or restaurant name), `cuisine` (str), `veg` (bool), `max_price` (int, per dish), `min_rating` (float, restaurant), `max_eta_minutes` (int), `min_spice`, `max_spice` (int 1 to 5), `limit` (int, default 10, max 20) | `city`, `restaurants` [`id, name, cuisine, rating, price_band, open_hours, eta_minutes, description, dishes`] | never; an empty list is an answer |
+| `search_restaurants` | all optional: `query` (str: dish name, cuisine or restaurant name), `cuisine` (str), `veg` (bool), `max_price` (int, per dish), `min_rating` (float, restaurant), `max_eta_minutes` (int), `min_spice`, `max_spice` (int 0 to 5; 0 is not spicy), `limit` (int, default 10, max 20) | `city`, `restaurants` [`id, name, cuisine, rating, price_band, open_hours, eta_minutes, description, dishes`] | never; an empty list is an answer |
 | `get_menu` | `restaurant_id` (str) | `restaurant` {`id, name, city, cuisine, rating, price_band, open_hours, is_open, description`}, `dishes` [Dish + `allowed, blocked_reasons`] | unknown restaurant |
 | `add_to_cart` | `dish_id` (str), `quantity` (int 0 to 20, default 1) | Cart | unknown dish; restaurant closed; dish breaks the user's diet or allergens; cart holds another restaurant's dishes |
 | `view_cart` | none | Cart | never |

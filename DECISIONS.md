@@ -2,7 +2,7 @@
 
 ## Made
 - D1 (Arka, 21 Dec): **Python.** Backend, Commerce API, MCP server and Genie in Python (FastAPI + the official MCP Python SDK). Reason: Arka knows Python best and must explain every line in the walkthrough. Hosting is lead's to propose, with one condition: the live link must answer the hidden tests without a long cold start (free hosts that sleep put that at risk; say how the choice avoids it). Lead checks current docs (context7) for the MCP Python SDK's Streamable HTTP server and bearer auth on the chosen host before building.
-- Dataset: `data/` holds the six files of `twiggy_genie_v1.zip` unchanged (zip sha256 c05d33d4…5ce5c68f, downloaded 21 Dec). Ids stay as they are (their tests call R001, D0001).
+- Dataset: `data/` holds the six files of `twiggy_genie_v1.zip` unchanged (zip sha256 c05d33d4…5ce5c68f, downloaded 21 Dec). Ids stay as they are (their tests call R001, D0001). The data differs from its README in two places (checked 22 Dec): `spice_level` runs 0 to 5, with 430 dishes at 0 (not spicy), and `price_band` runs 1 to 3.
 
 - D2 (Arka, 22 Dec): **Gemini free tier** for Genie and evals. Cap: one eval run of 25 intents (about 150 LLM calls); any more waits for Arka. The eval reports cost as tokens times Gemini's paid list price; the money actually spent is ₹0.
 - D4 (Arka, 22 Dec): **`add_to_cart` quantity is the new total for that line; 0 removes it.** Frozen with the tool contract in ARCHITECTURE.md at 12:50 on 22 Dec (the target was noon). Team's stub already works this way.
