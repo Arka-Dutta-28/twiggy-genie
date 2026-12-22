@@ -6,9 +6,9 @@ Take one: put your name in Owner, work on `agent/<name>` in your worktree, set S
 |---|---|---|---|---|
 | T0 | Arka: choose stack (D1), LLM provider and hosting; create the free accounts and keys; say yes to the dataset download and the public GitHub repo | Arka | | D1, D2 done; D3 (Vercel + Neon), accounts, keys and the public repo wait Arka |
 | T1 | Schema and seed from the dataset (users, profiles, restaurants, dishes, carts, cart lines, orders, confirmations); city and location fields | lead | main | done 22 Dec (local Postgres until D3) |
-| T2 | Commerce API (M2): search filters incl. ETA, menu, cart, order lifecycle simulator, closed restaurants | lead | main | in progress 22 Dec |
-| T3 | Auth and profile (M1); `POST /api/eval/token` | lead | main | in progress 22 Dec |
-| T4 | MCP server (M3) at `/mcp`: eight tools with input and output schemas, bearer auth, confirmation flow | lead | main | contract frozen 22 Dec 12:50 (ARCHITECTURE.md); code waits T2, T3 |
+| T2 | Commerce API (M2): search filters incl. ETA, menu, cart, order lifecycle simulator, closed restaurants | lead | main | done 22 Dec |
+| T3 | Auth and profile (M1); `POST /api/eval/token` | lead | main | done 22 Dec |
+| T4 | MCP server (M3) at `/mcp`: eight tools with input and output schemas, bearer auth, confirmation flow | lead | main | done locally 22 Dec (`scripts/mcp_smoke.py` passes); live check and Inspector wait the deploy (D3) |
 | T5 | Guardrails module (M5) with tests: allergen, diet (veg, jain, eggetarian, nonveg), ₹2,000 re-ask, injection-as-data | pro | agent/pro | done 21 Dec, merged to main 22 Dec; lead wires it into T2 and T4 |
 | T6 | Genie agent (M4, G1): loop over the MCP tools, multi-turn edits, one clarifying question, cart preview and "yes" gate, streaming with tool trace, cart panel | team | agent/team | waits T4 shapes (start on a stub) |
 | T7 | Eval script (M6): 25+ of the 40 intents end to end; task success, constraint violations, average tool calls, latency, cost; results table in README | pro | agent/pro | grader and metrics done 21 Dec; `connect()` waits T4 MCP client and T6 LLM adapter; first run waits D2 |

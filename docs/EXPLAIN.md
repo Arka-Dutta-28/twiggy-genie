@@ -39,3 +39,9 @@
 **What it does.** Sign-up, login, tokens, profile, `POST /api/eval/token`; the FastAPI routes.
 **Why this way.** Random tokens stored as SHA-256 (nothing to leak, no signing key). scrypt from the standard library. Routes hold no rules.
 **AI and checking.** Claude (lead). 3 tests and a curl run (no token gives 401, a made-up confirmation id gives 409, "vegan" gives 422).
+
+## app/mcp_server.py (T4)
+**What it does.** The eight MCP tools at `/mcp`, each calling the same `app/commerce.py` function; bearer token to user; typed output models.
+**Why this way.** Stateless Streamable HTTP with JSON responses suits a serverless host. Refusals become `isError` results with one sentence.
+**What breaks it.** A host that skips FastAPI's startup hook (the session manager would not start). Checked on the first deploy.
+**AI and checking.** Claude (lead), from the SDK source. `scripts/mcp_smoke.py` passes locally.

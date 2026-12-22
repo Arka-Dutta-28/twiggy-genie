@@ -1,6 +1,7 @@
 """The web app: REST routes for auth, profile and the Commerce API. Each route only reads the
 request, finds the user from the bearer token and calls app.commerce or app.auth; the rules live
 there. Contract: ARCHITECTURE.md. Interactive docs at /docs."""
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 import psycopg
@@ -10,8 +11,17 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app import auth, commerce
+from app.mcp_server import mcp, mcp_app
 
-app = FastAPI(title="Twiggy", description="Commerce API, auth and the Twiggy MCP server at /mcp.")
+
+@asynccontextmanager
+async def lifespan(app):
+    # A mounted app's own startup does not run, so start the MCP session manager here.
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Twiggy", description="Commerce API, auth and the Twiggy MCP server at /mcp.", lifespan=lifespan)
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -155,3 +165,7 @@ def track(order_id: str, user: User):
 @app.post("/api/orders/{order_id}/cancel")
 def cancel(order_id: str, user: User):
     return commerce.cancel_order(user, order_id)
+
+
+# Last, so every route above matches first; mcp_app serves /mcp.
+app.mount("/", mcp_app)

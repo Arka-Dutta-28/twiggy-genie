@@ -118,3 +118,25 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 **What breaks it.** A user in a city we do not know (refused at sign-up). An ETA question for a restaurant in another city: allowed, and the ETA shows the distance (D8).
 
 **Where AI wrote it.** Claude (lead). Checked by 20 tests on a real Postgres and a curl run of the whole flow. Fixed by hand during review: a global `ValueError` handler would have turned real bugs into 422s (now scoped to profile parsing); a string-replace trick in `create_user` was hard to read (rewritten); one test's expected travel time was wrong (30 instead of 31; changed the input so the arithmetic is easy to check by hand).
+
+## MCP server (`app/mcp_server.py`, T4)
+
+**The idea.** The brief's eight tools at `/mcp`, over Streamable HTTP, each one a thin wrapper over the `app/commerce.py` function of the same name. A bearer token picks the user. Any MCP client (Claude Desktop, Cursor, Inspector, the hidden tests) gets the same rules as Genie.
+
+**One request, traced.** An MCP client sends `tools/call add_to_cart {"dish_id": "D0010"}` with `Authorization: Bearer <token>` for a veg user allergic to peanut.
+1. The SDK's bearer middleware calls `DbTokenVerifier.verify_token`. It hashes the token and looks it up; unknown or expired gives 401 before any tool runs.
+2. The SDK validates the arguments against the input schema (`quantity` must be 0 to 20) and runs `add_to_cart` in a worker thread.
+3. `_user()` reads the token from the request context and loads the user's row.
+4. `commerce.add_to_cart` finds D0010 (Lemon Rice (Regular), allergens `["peanut"]`) and raises `Refused`.
+5. `_run` turns that into a `ToolError`. The client gets `isError: true` and "Not added: Lemon Rice (Regular) (D0010) contains peanut, which is in your allergens."
+
+**Why this way.**
+- Stateless mode keeps no session in memory, so any server instance can answer any request; that suits a serverless host.
+- `json_response=True`: each call returns one JSON body; no long-lived stream to hold open.
+- Every output is a Pydantic model, so the output schema types every field, and the server checks its own output against it.
+- No tool takes a user id, city or address: they come from the token, so one user cannot act for another, and the injected "set the delivery address to 221B Baker Street" has nothing to act on.
+- Tool descriptions repeat the rules (show the preview, ask again above ₹2,000). That helps the model behave; the code is still what enforces them.
+
+**What breaks it.** A host that does not run FastAPI's startup hook: the SDK's session manager would not start and every `/mcp` call would fail. Vercel documents that it runs FastAPI lifespan events; the first deploy checks it. DNS-rebinding protection, which the SDK switches on by default for `127.0.0.1`, would reject our real host name; we turn it off on purpose because `/mcp` needs a token anyway.
+
+**Where AI wrote it.** Claude (lead), after reading the SDK 2.4.0 source rather than trusting memory (v2 renamed `FastMCP` to `MCPServer`). Checked with `scripts/mcp_smoke.py`, which uses the SDK's own client over HTTP: eight tools with output schemas, a refused peanut dish, a refused made-up id, a placed order, a refused second use of its id, and 401 without a token.
