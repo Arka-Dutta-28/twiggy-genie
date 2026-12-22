@@ -36,3 +36,9 @@ If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and mu
 ## genie/stub_tools.py
 
 A stand-in for the eight MCP tools, kept in memory, with three dishes from R001. It lets us test the loop before `/mcp` exists. It will be replaced by the MCP client when lead's tool shapes land. Assumption: `add_to_cart` sets the line quantity, and 0 removes the line. Lead has to confirm this or give us a remove tool.
+
+**Second yes above ₹2,000 (added 22 Dec).** `preview_order` marks a preview as big when the server sends `needs_reconfirm` or the total is above `BIG_ORDER_LIMIT` (2000, the same rule as `app/guardrails.py`). The first yes to a big preview is blocked, and the LLM is told to repeat the total and ask again. A yes in a later turn passes, and only then does the gate add `confirm_large_order: true`. The gate strips that flag from whatever the LLM sends, so the LLM can never skip the re-ask.
+
+## genie/llm.py
+
+One POST to Gemini's OpenAI-compatible endpoint (`/v1beta/openai/chat/completions`, model `gemini-3-flash-preview`, which has a free tier). It uses stdlib `urllib`, so there is no SDK. It retries 429 and 5xx with backoff, and counts calls and tokens in `meter` for the eval's cost column. It returns the assistant message untouched. That matters because Gemini 3 puts a thought signature in each tool call, and the next request must send it back, or Gemini rejects it. The key comes from `GEMINI_API_KEY` in `.env`. Tests mock `urlopen`, so they make no network calls.
