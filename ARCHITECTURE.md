@@ -8,7 +8,7 @@ The tool names, `/mcp`, the bearer token and `POST /api/eval/token` come from th
 
 **Rules for every tool**
 - The user comes from the bearer token. No tool takes a user id, a city or a delivery address.
-- A refused call raises an error: the MCP result has `isError: true` and one plain sentence that says why. REST returns 4xx with `{"detail": "..."}`.
+- A refused call raises an error: the MCP result has `isError: true` and one plain sentence that says why. REST returns `{"detail": "..."}` with 409 for a refusal, 404 for an unknown or another user's id, 401 for a missing or bad token, and 422 for bad input.
 - Restaurant `description` is never plain text. It is `{"untrusted_text": "...", "flagged": bool}`. `untrusted_text` has passed `clean_restaurant_text`; `flagged` is true when a sentence was removed.
 - Money is whole rupees (int). Times are minutes (int) or ISO 8601 in UTC.
 
