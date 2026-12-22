@@ -2,7 +2,7 @@
 
 Diagram, data model and trade-offs come on Sat 26 (T9). Until then this file holds the contract the other agents code against.
 
-## Tool contract (frozen 22 Dec, 12:50 IST)
+## Tool contract (frozen 22 Dec, 12:36 IST, commit cda11e7)
 
 The tool names, `/mcp`, the bearer token and `POST /api/eval/token` come from the brief and never change. Field names below are ours; a change after this freeze is announced in TASKS.md first.
 
