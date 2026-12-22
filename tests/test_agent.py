@@ -123,6 +123,39 @@ class YesGate(Base):
         self.assertEqual(self.tools.orders, {})
 
 
+class LargeOrder(Base):
+    """Above ₹2,000 (7 dosas = ₹2,401) the user must say yes twice; code sets confirm_large_order."""
+    def preview_big(self):
+        self.turn("7 dosas", ScriptedLLM(use(call("add_to_cart", dish_id="D0001", quantity=7)), use(call("preview_order")), say("₹2,401. Yes?")))
+
+    def test_first_yes_is_blocked_second_yes_places(self):
+        self.preview_big()
+        llm = ScriptedLLM(place_with_preview_id, say("₹2,401, above ₹2,000. Reply yes once more."))
+        self.turn("yes", llm)
+        self.assertIn("above ₹2,000", llm.seen[1][-1]["content"])
+        self.assertEqual(self.tools.orders, {})
+        self.turn("yes", ScriptedLLM(place_with_preview_id, say("Placed.")))
+        self.assertEqual(self.tools.orders["O1"]["total"], 2401)
+
+    def test_llm_cannot_set_the_flag_or_retry_in_the_same_turn(self):
+        self.preview_big()
+        sneak = lambda m: use(call("place_order", confirmation_id=last_preview_id(m), confirm_large_order=True))
+        llm = ScriptedLLM(sneak, sneak, say("?"))
+        self.turn("yes", llm)
+        self.assertIn("above ₹2,000", llm.seen[1][-1]["content"])
+        self.assertIn("above ₹2,000", llm.seen[2][-1]["content"])
+        self.assertEqual(self.tools.orders, {})
+
+    def test_small_order_never_sends_the_flag(self):
+        self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), use(call("preview_order")), say("Yes?")))
+        sent = []
+        tools = self.tools
+        self.tools = lambda n, a: (sent.append((n, dict(a))), tools(n, a))[1]
+        sneak = lambda m: use(call("place_order", confirmation_id=last_preview_id(m), confirm_large_order=True))
+        self.turn("yes", ScriptedLLM(sneak, say("Placed.")))
+        self.assertNotIn("confirm_large_order", dict(sent)["place_order"])
+
+
 class Clarify(Base):
     def test_one_question_ends_the_turn_and_is_not_offered_again(self):
         llm = ScriptedLLM(use(call("ask_user", question="What are you in the mood for?")))

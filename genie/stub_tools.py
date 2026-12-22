@@ -48,9 +48,12 @@ class StubTools:
             return {"error": "cart is empty"}
         cid = secrets.token_hex(8)
         self.previews[cid] = dict(self.cart)
-        return {"confirmation_id": cid, **self._cart_view(), "eta_minutes": 30}
+        view = self._cart_view()
+        return {"confirmation_id": cid, **view, "eta_minutes": 30, "needs_reconfirm": view["total"] > 2000}
 
-    def place_order(self, confirmation_id):
+    def place_order(self, confirmation_id, confirm_large_order=False):
+        if self._cart_view()["total"] > 2000 and not confirm_large_order:
+            return {"error": "total above ₹2,000 needs confirm_large_order"}
         snap = self.previews.pop(confirmation_id, None)  # single use
         if snap is None or snap != self.cart:
             return {"error": "invalid, used or stale confirmation_id"}
@@ -82,7 +85,7 @@ TOOLS = [
     _tool("add_to_cart", "Set a dish's quantity in the cart (0 removes it).", {"dish_id": S, "quantity": {"type": "integer"}}, ["dish_id"]),
     _tool("view_cart", "Show the cart."),
     _tool("preview_order", "Preview the order; returns a confirmation_id."),
-    _tool("place_order", "Place the order with the confirmation_id from preview_order.", {"confirmation_id": S}, ["confirmation_id"]),
+    _tool("place_order", "Place the order with the confirmation_id from preview_order.", {"confirmation_id": S, "confirm_large_order": {"type": "boolean"}}, ["confirmation_id"]),
     _tool("track_order", "Order status.", {"order_id": S}, ["order_id"]),
     _tool("cancel_order", "Cancel an order.", {"order_id": S}, ["order_id"]),
 ]
