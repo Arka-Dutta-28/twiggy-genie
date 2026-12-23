@@ -59,7 +59,7 @@
 ## app/mcp_server.py (T4)
 **What it does.** The eight MCP tools at `/mcp`, each calling the same `app/commerce.py` function; bearer token to user; typed output models.
 **Why this way.** Stateless Streamable HTTP with JSON responses suits a serverless host. Refusals become `isError` results with one sentence.
-**What breaks it.** A host that skips FastAPI's startup hook (the session manager would not start). Checked on the first deploy.
+**What breaks it.** A host that skips FastAPI's startup hook (the session manager would not start). Vercel runs it: `/mcp` answers on the live link (23 Dec).
 **AI and checking.** Claude (lead), from the SDK source. `scripts/mcp_smoke.py` passes locally.
 
 ## genie/agent.py: the Genie loop (M4, M5; T6, team)
@@ -107,9 +107,9 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 - A piece with a function name starts a new tool call, and a piece without one continues the last call. The usual way is to match on `index`, but people report that Gemini leaves it out.
 - Output tokens are total minus prompt. `completion_tokens` can leave out the model's thinking, which is billed, so the eval's cost would come out too low.
 
-**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. We look for it in the first live run.
+**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. In the live test of 23 Dec, all six tool calls were real.
 
-**Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. **Not checked yet: a real Gemini reply.**
+**Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. First real replies on 23 Dec, on the live link: three messages, 9 calls, text in pieces.
 
 ## genie/mcp_client.py: Genie's way to the tools (M4)
 
