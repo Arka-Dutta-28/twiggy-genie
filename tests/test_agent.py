@@ -1,9 +1,8 @@
-"""Agent loop tests against the stub tools and a scripted LLM. Run: python3 -m unittest -v"""
+"""Agent loop tests with fake tools and a scripted LLM. Run: python3 -m unittest tests.test_agent -v"""
 import json
 import unittest
 
 from genie.agent import Session, run_turn
-from genie.stub_tools import TOOLS, StubTools
 
 
 def call(name, raw=None, **args):
@@ -30,6 +29,26 @@ class ScriptedLLM:
         return step(messages) if callable(step) else step
 
 
+class FakeTools:
+    """Stands in for /mcp: one dosa at ₹343. It places every order it is asked to place, so here only
+    Genie's own gate can stop one. (The server's checks have their own tests; test_web uses the real tools.)"""
+    def __init__(self):
+        self.quantity, self.previews, self.orders = 0, 0, []
+
+    def __call__(self, name, args):
+        if name == "track_order":
+            return {"error": "no such order"}
+        if name == "add_to_cart":
+            self.quantity = args.get("quantity", 1)
+        elif name == "place_order":
+            self.orders.append(args)
+        cart = {"lines": [{"name": "Mysore Masala Dosa", "quantity": self.quantity}], "total": 343 * self.quantity}
+        if name == "preview_order":
+            self.previews += 1
+            cart["confirmation_id"] = f"cnf_{self.previews}"
+        return cart
+
+
 def last_preview_id(messages):
     for m in reversed(messages):
         if m["role"] == "tool" and "confirmation_id" in m["content"]:
@@ -42,22 +61,20 @@ def place_with_preview_id(messages):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tools = StubTools()
+        self.tools = FakeTools()
         self.s = Session(profile={"diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 500})
 
     def turn(self, text, llm, **kw):
-        return list(run_turn(self.s, text, llm, self.tools, TOOLS, **kw))
+        return list(run_turn(self.s, text, llm, self.tools, [], **kw))
 
 
 class Loop(Base):
     def test_every_result_goes_back_and_loop_continues(self):
-        llm = ScriptedLLM(use(call("search_restaurants", cuisine="South Indian")),
-                          use(call("get_menu", restaurant_id="R001")), say("Try the dosa."))
+        llm = ScriptedLLM(use(call("view_cart")), use(call("track_order", order_id="nope")), say("Try the dosa."))
         ev = self.turn("south indian please", llm)
         self.assertEqual(len(llm.seen), 3)
-        self.assertEqual(llm.seen[1][-1]["role"], "tool")
-        self.assertIn("Chaat Hub 1", llm.seen[1][-1]["content"])
-        self.assertIn("Mysore Masala Dosa", llm.seen[2][-1]["content"])
+        self.assertIn("Mysore Masala Dosa", llm.seen[1][-1]["content"])
+        self.assertIn("no such order", llm.seen[2][-1]["content"])
         self.assertEqual(ev[-1], {"type": "final", "text": "Try the dosa.", "reason": "answer"})
 
     def test_step_cap_ends_after_the_loop(self):
@@ -66,24 +83,21 @@ class Loop(Base):
         self.assertEqual(len(llm.seen), 3)
         self.assertEqual(ev[-1]["reason"], "step_cap")
 
-    def test_bad_json_and_tool_errors_are_fed_back(self):
-        llm = ScriptedLLM(use(call("get_menu", raw="{oops")), use(call("track_order", order_id="nope")), say("done"))
-        self.turn("x", llm)
-        self.assertIn("not valid JSON", llm.seen[1][-1]["content"])
-        self.assertIn("no such order", llm.seen[2][-1]["content"])
-        self.assertEqual(len(llm.seen), 3)
+    def test_bad_json_and_a_crashing_tool_are_fed_back(self):
+        def crash(name, args):
+            raise ConnectionError("no network")
+        self.tools = crash
+        llm = ScriptedLLM(use(call("get_menu", raw="{oops")), use(call("view_cart")), say("done"))
+        self.assertEqual(self.turn("x", llm)[-1]["reason"], "answer")
+        self.assertIn("JSONDecodeError", llm.seen[1][-1]["content"])
+        self.assertIn("no network", llm.seen[2][-1]["content"])
 
     def test_history_carries_across_turns(self):
         self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), say("Added.")))
         llm = ScriptedLLM(use(call("add_to_cart", dish_id="D0001", quantity=2)), say("Now two."))
         self.turn("make it two", llm)
         self.assertTrue(any("Mysore Masala Dosa" in (m.get("content") or "") for m in llm.seen[0]))
-        self.assertEqual(self.tools.cart, {"D0001": 2})
-
-    def test_cart_event_after_cart_tools(self):
-        ev = self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), say("Added.")))
-        carts = [e for e in ev if e["type"] == "cart"]
-        self.assertEqual(carts[0]["cart"]["total"], 343)
+        self.assertEqual(self.tools.quantity, 2)
 
 
 class YesGate(Base):
@@ -94,7 +108,7 @@ class YesGate(Base):
         llm = ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), use(call("preview_order")), place_with_preview_id, say("?"))
         self.turn("order a dosa", llm)
         self.assertIn("blocked", llm.seen[3][-1]["content"])
-        self.assertEqual(self.tools.orders, {})
+        self.assertEqual(self.tools.orders, [])
 
     def test_blocked_without_a_plain_yes(self):
         self.preview()
@@ -102,7 +116,7 @@ class YesGate(Base):
             llm = ScriptedLLM(place_with_preview_id, say("ok"))
             self.turn(reply, llm)
             self.assertIn("blocked", llm.seen[1][-1]["content"], reply)
-        self.assertEqual(self.tools.orders, {})
+        self.assertEqual(self.tools.orders, [])
 
     def test_blocked_without_any_preview(self):
         llm = ScriptedLLM(use(call("place_order", confirmation_id="made-up")), say("?"))
@@ -112,7 +126,7 @@ class YesGate(Base):
     def test_yes_after_preview_places_the_order(self):
         self.preview()
         self.turn("Yes!", ScriptedLLM(place_with_preview_id, say("Placed.")))
-        self.assertEqual(list(self.tools.orders), ["O1"])
+        self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1"}])
 
     def test_cart_edit_after_preview_needs_a_new_preview(self):
         self.preview()
@@ -120,7 +134,7 @@ class YesGate(Base):
         llm = ScriptedLLM(place_with_preview_id, say("?"))
         self.turn("yes", llm)
         self.assertIn("No current preview", llm.seen[1][-1]["content"])
-        self.assertEqual(self.tools.orders, {})
+        self.assertEqual(self.tools.orders, [])
 
 
 class LargeOrder(Base):
@@ -133,9 +147,9 @@ class LargeOrder(Base):
         llm = ScriptedLLM(place_with_preview_id, say("₹2,401, above ₹2,000. Reply yes once more."))
         self.turn("yes", llm)
         self.assertIn("above ₹2,000", llm.seen[1][-1]["content"])
-        self.assertEqual(self.tools.orders, {})
+        self.assertEqual(self.tools.orders, [])
         self.turn("yes", ScriptedLLM(place_with_preview_id, say("Placed.")))
-        self.assertEqual(self.tools.orders["O1"]["total"], 2401)
+        self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1", "confirm_large_order": True}])
 
     def test_llm_cannot_set_the_flag_or_retry_in_the_same_turn(self):
         self.preview_big()
@@ -144,16 +158,57 @@ class LargeOrder(Base):
         self.turn("yes", llm)
         self.assertIn("above ₹2,000", llm.seen[1][-1]["content"])
         self.assertIn("above ₹2,000", llm.seen[2][-1]["content"])
-        self.assertEqual(self.tools.orders, {})
+        self.assertEqual(self.tools.orders, [])
 
     def test_small_order_never_sends_the_flag(self):
         self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), use(call("preview_order")), say("Yes?")))
-        sent = []
-        tools = self.tools
-        self.tools = lambda n, a: (sent.append((n, dict(a))), tools(n, a))[1]
         sneak = lambda m: use(call("place_order", confirmation_id=last_preview_id(m), confirm_large_order=True))
         self.turn("yes", ScriptedLLM(sneak, say("Placed.")))
-        self.assertNotIn("confirm_large_order", dict(sent)["place_order"])
+        self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1"}])
+
+
+class ReviewFixes(Base):
+    """Codex's four findings of 22 Dec, plus the small-order case of the first."""
+    def test_no_then_yes_to_something_else_never_orders(self):
+        for qty in (1, 7):  # small order and one above ₹2,000
+            self.setUp()
+            self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001", quantity=qty)), use(call("preview_order")), say("Yes?")))
+            if qty == 7:
+                self.turn("yes", ScriptedLLM(place_with_preview_id, say("Above ₹2,000. Yes again?")))
+            self.turn("no, do not order", ScriptedLLM(say("Okay. Want the menu?")))
+            llm = ScriptedLLM(place_with_preview_id, say("Here is the menu."))
+            self.turn("yes", llm)
+            self.assertIn("No current preview", llm.seen[1][-1]["content"], qty)
+            self.assertEqual(self.tools.orders, [], qty)
+
+    def test_ask_in_a_batch_runs_nothing_else(self):
+        llm = ScriptedLLM(use(call("add_to_cart", dish_id="D0001"), call("ask_user", question="Which dosa?")))
+        ev = self.turn("a dosa", llm)
+        self.assertEqual(self.tools.quantity, 0)
+        self.assertEqual(ev[-1]["reason"], "question")
+        self.assertIn("not run", self.s.messages[-3]["content"])
+
+    def test_non_object_arguments_are_an_error_not_a_crash(self):
+        llm = ScriptedLLM(use(call("ask_user", raw="[]")), use(call("place_order", raw='"x"')), say("ok"))
+        self.turn("x", llm)
+        self.assertIn("JSON object", llm.seen[1][-1]["content"])
+        self.assertIn("JSON object", llm.seen[2][-1]["content"])
+
+
+class Streaming(Base):
+    def test_text_pieces_become_delta_events(self):
+        ev = self.turn("hi", lambda m, t: iter(["Hel", "lo", say("Hello")]))
+        self.assertEqual([e.get("text") for e in ev], ["Hel", "lo", "Hello"])
+        self.assertEqual([e["type"] for e in ev], ["delta", "delta", "final"])
+
+    def test_a_turn_cut_off_in_a_step_leaves_no_call_without_a_result(self):
+        cut = run_turn(self.s, "dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001"))), self.tools, [])
+        self.assertEqual(next(cut)["type"], "tool_call")
+        cut.close()  # the connection drops before the result exists
+        self.assertEqual([m["role"] for m in self.s.messages], ["user"])
+
+    def test_empty_reply_is_not_shown_as_a_blank(self):
+        self.assertIn("did not get an answer", self.turn("hi", ScriptedLLM(say(None)))[-1]["text"])
 
 
 class Clarify(Base):

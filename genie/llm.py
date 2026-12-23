@@ -1,39 +1,54 @@
-"""LLM adapter: one POST to an OpenAI-compatible chat endpoint (Gemini by default, D2).
-Returns the assistant message untouched: Gemini 3 puts a thought signature in each tool call
-(extra_content), and it must go back in the next request, which agent.py does by storing it as is.
-Env: GEMINI_API_KEY (Arka's, in .env), optional GEMINI_MODEL and LLM_BASE_URL."""
+"""One call to Gemini, streamed, through its OpenAI-compatible endpoint (model: D12).
+Each tool call goes back in the next request exactly as it came: Gemini puts a thought signature in it
+(extra_content) and rejects the request without it. agent.py stores the whole message for that reason.
+Env: GEMINI_API_KEY, optional GEMINI_MODEL."""
 import json
 import os
 import time
 import urllib.error
 import urllib.request
 
-BASE_URL = os.environ.get("LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview")
+URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
-def make_llm(meter=None, retries=3):
-    """-> llm(messages, tools) for agent.run_turn. meter, if given, gets calls and token counts (for M6)."""
-    key = os.environ["GEMINI_API_KEY"]
+def llm(messages, tools, meter=None):
+    """Yields the reply's text in pieces as it arrives, then the whole message (a dict).
+    meter, if given, counts calls and tokens for the eval (M6)."""
+    body = {"model": MODEL, "messages": messages, "tools": tools,
+            "stream": True, "stream_options": {"include_usage": True}}
+    req = urllib.request.Request(URL, json.dumps(body).encode(), {
+        "Content-Type": "application/json", "Authorization": f"Bearer {os.environ['GEMINI_API_KEY']}"})
+    text, calls, usage = "", [], {}
+    with _send(req) as lines:
+        for line in lines:
+            if not line.startswith(b"data: {"):  # a blank line, or "data: [DONE]" at the end
+                continue
+            chunk = json.loads(line[6:])
+            usage = chunk.get("usage") or usage  # can be a running total in every chunk, so keep the last
+            for choice in chunk.get("choices") or []:
+                delta = choice.get("delta") or {}
+                if delta.get("content"):
+                    text += delta["content"]
+                    yield delta["content"]
+                for call in delta.get("tool_calls") or []:
+                    if call["function"].get("name"):  # a new call; "index" is not reliable on Gemini
+                        call.pop("index", None)
+                        calls.append(call)
+                    else:  # more arguments for the last call
+                        calls[-1]["function"]["arguments"] += call["function"]["arguments"]
+    if meter is not None:
+        meter["calls"] += 1
+        meter["in"] += usage["prompt_tokens"]
+        meter["out"] += usage["total_tokens"] - usage["prompt_tokens"]  # completion_tokens can leave out thinking
+    yield {"role": "assistant", "content": text or None, **({"tool_calls": calls} if calls else {})}
 
-    def llm(messages, tools):
-        body = json.dumps({"model": MODEL, "messages": messages, "tools": tools}).encode()
-        req = urllib.request.Request(f"{BASE_URL}/chat/completions", data=body, method="POST",
-                                     headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-        for attempt in range(retries):
-            try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    data = json.load(r)
-                break
-            except urllib.error.HTTPError as e:
-                if e.code not in (429, 500, 503) or attempt == retries - 1:
-                    raise
-                time.sleep(2 ** attempt * 2)  # free tier rate limits: back off and retry
-        if meter is not None:
-            u = data.get("usage") or {}
-            meter["calls"] = meter.get("calls", 0) + 1
-            meter["in"] = meter.get("in", 0) + u.get("prompt_tokens", 0)
-            meter["out"] = meter.get("out", 0) + u.get("completion_tokens", 0)
-        return data["choices"][0]["message"]
 
-    return llm
+def _send(req):
+    for wait in (2, 4, 0):
+        try:
+            return urllib.request.urlopen(req, timeout=60)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 503) or not wait:
+                raise
+            time.sleep(wait)  # Gemini is busy, or we are over the free limit of 15 calls a minute

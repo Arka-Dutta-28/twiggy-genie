@@ -53,45 +53,81 @@
 **What breaks it.** A host that skips FastAPI's startup hook (the session manager would not start). Checked on the first deploy.
 **AI and checking.** Claude (lead), from the SDK source. `scripts/mcp_smoke.py` passes locally.
 
-## genie/agent.py: the Genie loop (T6, team)
+## genie/agent.py: the Genie loop (M4, M5; T6, team)
 
-**What it does.** One user turn goes in. The agent calls the LLM, runs every tool call it asks for, appends each result to the chat, and calls the LLM again. It stops on one of three things: a plain answer, one clarifying question, or the step cap (8). `run_turn` yields events (`tool_call`, `tool_result`, `cart`, `final`), so the web page can stream the trace and the cart panel as they happen.
+**What it does.** One user message goes in. The agent calls the LLM, runs every tool call it asks for, adds each result to the chat, and calls the LLM again. It stops on one of three things: a plain answer, one clarifying question, or the step cap (8). `run_turn` yields events (`delta`, `tool_call`, `tool_result`, `final`), so the page can show each step as it happens.
 
 **The loop, from memory.**
-1. Append the user message.
+1. Add the user message.
 2. Call the LLM with the full history and the tools.
 3. No tool calls: that is the final answer. Stop.
-4. Tool calls: run each one. Bad JSON, an unknown tool or an exception becomes `{"error": ...}`. That error goes back to the LLM as data, and the loop keeps going.
-5. Append every result as a `tool` message, then go back to step 2.
+4. Tool calls: run each one. Bad JSON, arguments that are not an object, or a crash becomes `{"error": ...}`. That goes back to the LLM as data, and the loop keeps going.
+5. Store the calls and their results together, then go back to step 2. Together, because the LLM API rejects a call without a result, and a closed tab can cut a turn off in the middle.
 6. If the step cap is hit, the fallback reply comes **after** the loop. In Round 1 my exit sat inside the loop, so it stopped after one tool round and never fed results back. Here the only early exits are a final answer and a question.
 
 **Ask versus act (the walkthrough asks this).**
 - *Act* when the request plus the profile is enough to search. A dish, cuisine, mood or constraint counts. Diet, allergens, city and budget come from the profile, so Genie never asks for them. Quantity defaults to 1, and the pick defaults to the best rated dish.
 - *Ask* only when acting would mean guessing something that changes the order: no hint of what to eat ("something nice"), or a reference that the cart and the chat do not resolve ("make it two" with an empty cart, or with several items in it). The six "make it two" and "something nice" intents expect exactly this.
-- *How the code enforces it.* Questions go through a local tool, `ask_user(question)`. The code rejects a question with more than one `?`. Asking ends the turn. On the next turn `ask_user` is not offered at all, so Genie cannot ask twice in a row and must act on the answer. The prompt states the rule. The code makes "one question" true even when the model ignores the prompt.
+- *How the code enforces it.* Questions go through a local tool, `ask_user(question)`. The code rejects a question with more than one `?`. Asking ends the turn, and no other call in the same step runs. On the next turn `ask_user` is not offered at all, so Genie cannot ask twice in a row and must act on the answer.
 
 **The "yes" gate (in code).** `place_order` never reaches the server unless all four checks pass (`_place_order_gate`):
 1. a `preview_order` succeeded and nothing changed the cart after it (`add_to_cart` clears the preview);
 2. that preview was shown in an *earlier* turn, so it cannot be previewed and placed in one breath;
 3. the user's whole message is a yes ("yes", "haan", "go ahead"). "yes but make it two" is an edit, not a yes;
 4. the confirmation id is the one from that preview.
-If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and must ask again. The server checks the confirmation id as well (lead's T4). The server cannot know whether a human said yes, so only Genie can check that.
 
-**Why this way.** Messages use the OpenAI chat format because Groq, OpenRouter and Gemini all accept it, so the LLM adapter stays a thin POST whatever D2 decides. The LLM and the tools are plain functions passed in, so the tests run with a scripted LLM and a stub, with no network and no cost.
+A message that is not a yes ("no", "what's the ETA?") drops the preview at the start of the turn, so a later yes to some other question fails check 1. If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and must ask again. The server checks the confirmation id as well (T4). It cannot know whether a human said yes, so only Genie can check that.
+
+**Second yes above ₹2,000.** A preview is big when the server sends `needs_reconfirm` or the total is above 2000. The first yes to a big preview is blocked, and the LLM is told to repeat the total and ask again. A yes in a later turn passes, and only then does the gate add `confirm_large_order: true`. It strips that flag from whatever the LLM sends, so the LLM can never skip the second yes.
+
+**Why this way.** Gemini accepts the OpenAI chat format, so the LLM call is one thin POST. The LLM and the tools are plain functions passed in, so the tests need no network and cost nothing.
 
 **What breaks it.**
-- An LLM that answers in plain text instead of calling `ask_user` skips the one-question count. The evals will show how often this happens.
-- The yes regex is strict on purpose, so "sure, place it" is not a yes. Genie then asks once more. This is safe, and we can widen the regex if the evals show it annoys users.
-- If lead adds a cart-editing tool, it must go in `CART_CHANGERS`, or an old preview stays valid. The server's cart hash check would still catch it.
+- An LLM that writes its question as plain text and does not call `ask_user` skips the one-question count. The evals will show how often.
+- The yes pattern is strict on purpose, so "sure, place it" is not a yes. Genie then asks once more. This is safe, and we can widen it if the evals show it annoys users.
 
-**Where AI wrote it and how it was checked.** Claude (team session) wrote `agent.py`, `stub_tools.py` and `tests/test_agent.py`. There are 12 tests (`python3 -m unittest -v`). I switched the gate off and 4 of the 5 gate tests failed, so the tests do catch a missing gate.
+**Where AI wrote it and how it was checked.** Claude (team). Codex's review found four real bugs on 22 Dec, now fixed and tested. There are 20 agent tests (`python3 -m unittest tests.test_agent -v`). The fake tools in them place any order they are asked to, so only the gate can stop one. I switched the gate off and 8 tests failed; without the second yes, 3 failed.
 
-## genie/stub_tools.py
+## genie/llm.py: the Gemini call (M4, M6)
 
-A stand-in for the eight MCP tools, kept in memory, with three dishes from R001. It lets us test the loop before `/mcp` exists. It will be replaced by the MCP client when lead's tool shapes land. Assumption: `add_to_cart` sets the line quantity, and 0 removes the line. Lead has to confirm this or give us a remove tool.
+**What it does.** One POST to Gemini's OpenAI-compatible endpoint, model `gemini-3.5-flash-lite` (D12). The reply is streamed: `llm()` yields each piece of text as it arrives, then the whole message. The page and the eval use the same function, so the eval measures what users get.
 
-**Second yes above ₹2,000 (added 22 Dec).** `preview_order` marks a preview as big when the server sends `needs_reconfirm` or the total is above `BIG_ORDER_LIMIT` (2000, the same rule as `app/guardrails.py`). The first yes to a big preview is blocked, and the LLM is told to repeat the total and ask again. A yes in a later turn passes, and only then does the gate add `confirm_large_order: true`. The gate strips that flag from whatever the LLM sends, so the LLM can never skip the re-ask.
+**Why this way.**
+- Standard library only, so there is no SDK to explain.
+- A tool call goes back in the next request exactly as it came. Gemini puts a thought signature in it and rejects the request without it.
+- A piece with a function name starts a new tool call, and a piece without one continues the last call. The usual way is to match on `index`, but people report that Gemini leaves it out.
+- Output tokens are total minus prompt. `completion_tokens` can leave out the model's thinking, which is billed, so the eval's cost would come out too low.
 
-## genie/llm.py
+**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. We look for it in the first live run.
 
-One POST to Gemini's OpenAI-compatible endpoint (`/v1beta/openai/chat/completions`, model `gemini-3-flash-preview`, which has a free tier). It uses stdlib `urllib`, so there is no SDK. It retries 429 and 5xx with backoff, and counts calls and tokens in `meter` for the eval's cost column. It returns the assistant message untouched. That matters because Gemini 3 puts a thought signature in each tool call, and the next request must send it back, or Gemini rejects it. The key comes from `GEMINI_API_KEY` in `.env`. Tests mock `urlopen`, so they make no network calls.
+**Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. **Not checked yet: a real Gemini reply.**
+
+## genie/mcp_client.py: Genie's way to the tools (M4)
+
+**What it does.** `connect(base_url, token)` returns the tool list in the LLM's format, and `call_tool(name, args)`. Each call is one POST to `/mcp` with the user's own token. A refusal becomes `{"error": "<the server's sentence>"}`, so the LLM can read why and tell the user.
+
+**Why this way.** Genie goes through `/mcp` like Claude Desktop does, so the same guardrails and the same per-user token apply. My first version used the MCP SDK, which is async, so it needed a background thread and 69 lines. Our server keeps no session and answers in JSON, so 26 lines of plain requests do the same. A general MCP client says hello first (`initialize`). Our server does not need that, so Genie skips it.
+
+**What breaks it.** A `/mcp` that keeps sessions or streams its answers. The page tests use the real `/mcp`, so they would fail at once.
+
+**Where AI wrote it and how it was checked.** Claude (team). Checked with curl against the running server first, then through the page tests. When I stopped it passing refusals on, the allergen test failed.
+
+## genie/web.py: the page and one chat route (M4, the Genie page)
+
+**What it does.** `GET /` is the page. `POST /api/genie/chat` is one turn: find the user from the bearer token, load the saved chat, run the loop, and send each event to the browser as it happens. FastAPI has server-sent events built in, so the route just yields them.
+
+**Why this way.**
+- *The chat is stored in Postgres* (`genie_sessions`, one row per user), not in memory. On Vercel the next message can reach another copy of the app. That copy would not know what "it" means in "make it two", or that a preview is waiting for a yes.
+- *It is saved at the end of every turn, also after an error or a closed tab.* So a "no" cancels the preview even when Gemini fails right after it.
+- *Loading the page starts a new chat; the cart stays.* The page sends `new: true` with its first message. Otherwise a "yes" on an empty page could order a preview the user can no longer see.
+- *The LLM gets diet, allergens, city and budget, and never the name or email.* The delivery address does reach it, inside `preview_order`'s result.
+
+**What breaks it.** A database without the new table: run `python -m db.seed` once on each. No `GEMINI_API_KEY`: the page says something went wrong, and the server log names the key. Two tabs at once: the last one saved wins, but a double order is still impossible, because the server uses each confirmation id once.
+
+## genie/chat.html: the page (M1, the Genie page)
+
+**What it does.** One file with plain HTML, CSS and JavaScript: one form for log in, sign up and profile; the chat; one line per tool call, which opens to the full result; and the cart. The cart is drawn from the tool results themselves. "Waiting for your yes" shows only while the server holds a preview, so it is a fact from the code, not the LLM's words.
+
+**Why this way.** No framework and no build step, so I can explain every line. It reads the stream with `fetch`, because the browser's `EventSource` cannot send a bearer token. All text goes in through `textContent`, never as HTML, so a dish name cannot inject a tag.
+
+**Where AI wrote it and how it was checked.** Claude (team) wrote both files. 9 tests run a real server with the real `/mcp` and Postgres, and a scripted LLM. Then a real browser, desktop and phone size: order, "make it two", "no" then a stray "yes", two yeses for ₹2,401, the peanut refusal, a question, a reload during a preview, a changed profile, a wrong password. The browser showed what tests could not: the peanut tick box sat next to the word "gluten". Fixed.

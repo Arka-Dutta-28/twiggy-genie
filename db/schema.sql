@@ -86,3 +86,10 @@ CREATE TABLE IF NOT EXISTS orders (
     confirmation_id  text NOT NULL UNIQUE REFERENCES confirmations(id)
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders (user_id);
+
+-- Genie's chat, one per user: the messages and the pending preview (genie/web.py). The cart stays in cart_items.
+CREATE TABLE IF NOT EXISTS genie_sessions (
+    user_id    bigint PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    state      json NOT NULL,  -- json, not jsonb: we never query inside it, and jsonb rejects NUL characters
+    updated_at timestamptz NOT NULL DEFAULT now()
+);

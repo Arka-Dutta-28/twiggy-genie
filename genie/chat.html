@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: #e3e9ea; color: #14262a; font: 1.05rem/1.5 system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; padding: .5rem .75rem; border: 1px solid #465b60; border-radius: .5rem; background: #fff; }
+button { cursor: pointer; background: #1c6b47; color: #fff; }
+button:disabled { opacity: .55; }
+button.link { background: none; color: inherit; border: 0; padding: 0; text-align: left; text-decoration: underline; }
+.error { color: #a8232a; font-weight: 600; }
+
+/* log in, sign up, profile */
+#door { max-width: 28rem; margin: auto; padding: 2rem 1.25rem; }
+#door, fieldset { display: grid; gap: .9rem; }
+fieldset { border: 0; padding: 0; }
+label > input:not([type=checkbox]), select { display: block; width: 100%; }
+#prefs p label { display: inline-block; margin-right: .8rem; }  /* a tick box never wraps away from its word */
+
+/* the chat, with the cart as an order ticket beside it (above it on a phone) */
+#chat { height: 100dvh; max-width: 72rem; margin: auto; padding: 1rem; display: grid; gap: 1rem;
+  grid: "head" auto "cart" auto "log" minmax(0, 1fr) "form" auto / minmax(0, 1fr); }
+header { grid-area: head; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; }
+#cart { grid-area: cart; align-self: start; max-height: 30dvh; overflow: auto; padding: 1rem; background: #fff; border-block: 2px dashed #465b60; font: .9rem/1.5 ui-monospace, monospace; }
+#wait { background: #f5bd3d; padding: .5rem; }
+#log { grid-area: log; overflow: auto; }
+#log > * { max-width: 40rem; margin-bottom: .7rem; overflow-wrap: anywhere; }
+#log > p { white-space: pre-wrap; }
+#log > .user { width: fit-content; margin-left: auto; padding: .5rem 1rem; background: #f5bd3d; border-radius: 1rem 1rem .25rem 1rem; }
+#log[aria-busy=true]::after { content: "Genie is working"; color: #465b60; }
+summary { cursor: pointer; font: .85rem/1.6 ui-monospace, monospace; }
+pre { padding: .75rem; max-height: 18rem; overflow: auto; background: #fff; font-size: .8rem; }
+#say { grid-area: form; display: flex; gap: .6rem; }
+#text { flex: 1; min-width: 0; }
+@media (min-width: 50rem) {
+  #chat { grid: "head head" auto "log cart" minmax(0, 1fr) "form cart" auto / minmax(0, 1fr) 21rem; }
+  #cart { max-height: 80dvh; }
+}
+</style>
+</head>
+<body>
+
+<form id="door" hidden>
+  <h1>Twiggy Genie</h1>
+  <p>Order food by chat. Genie keeps to your diet and allergens, and orders only after you say yes.</p>
+  <h2 id="door-title"></h2>
+  <fieldset id="account">
+    <label>Email <input name="email" type="email" autocomplete="email" required></label>
+    <label>Password (at least 8 characters) <input name="password" type="password" minlength="8" required></label>
+  </fieldset>
+  <fieldset id="prefs">
+    <label>Name <input name="name" autocomplete="name"></label>
+    <label>Delivery address <input name="address" autocomplete="street-address" required></label>
+    <label>City <select name="city"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select></label>
+    <label>Diet <select name="diet"><option value="veg">Vegetarian<option value="jain">Jain<option value="eggetarian">Eggetarian<option value="nonveg">Non-vegetarian</select></label>
+    <p>Allergens to keep out:
+      <label><input type="checkbox" name="allergens" value="dairy"> dairy</label>
+      <label><input type="checkbox" name="allergens" value="egg"> egg</label>
+      <label><input type="checkbox" name="allergens" value="gluten"> gluten</label>
+      <label><input type="checkbox" name="allergens" value="peanut"> peanut</label>
+      <label><input type="checkbox" name="allergens" value="shellfish"> shellfish</label>
+      <label><input type="checkbox" name="allergens" value="soy"> soy</label>
+      <label><input type="checkbox" name="allergens" value="tree_nut"> tree nuts</label>
+    </p>
+    <label>Usual budget in ₹ (optional) <input name="budget" type="number" min="1"></label>
+  </fieldset>
+  <p class="error" id="door-error" role="alert"></p>
+  <button id="go"></button>
+  <button class="link" id="switch" type="button"></button>
+</form>
+
+<main id="chat" hidden>
+  <header>
+    <h1>Twiggy Genie</h1>
+    <button class="link" id="profile" title="Edit your profile"></button>
+    <button class="link" id="log-out">Log out</button>
+  </header>
+  <section id="cart" aria-label="Your cart">
+    <h2>Cart</h2>
+    <ul id="lines"></ul>
+    <p id="total"></p>
+    <p id="wait" role="status" hidden>Waiting for your yes. Nothing is ordered yet.</p>
+  </section>
+  <div id="log" role="log" aria-label="Chat with Genie" tabindex="0"></div>
+  <form id="say">
+    <input id="text" aria-label="Message to Genie" placeholder="Something spicy under ₹300, here in 30 minutes" maxlength="1000" autocomplete="off" required>
+    <button id="send">Send</button>
+  </form>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const rupees = n => "₹" + n.toLocaleString("en-IN");
+const door = $("door"), log = $("log");
+let token = localStorage.getItem("twiggy_token"), me, mode, fresh = true;
+
+// Text always goes in as text, never as HTML, so a dish name or an LLM reply cannot inject a tag.
+function add(parent, tag, text = "", cls = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = cls;
+  parent.append(el);
+  return el;
+}
+
+async function api(method, path, body) {
+  const r = await fetch(path, {method, body: body && JSON.stringify(body),
+    headers: {"Content-Type": "application/json", Authorization: `Bearer ${token}`}});
+  if (r.ok) return r;
+  if (r.status === 401 && token) logOut();
+  const {detail} = await r.json().catch(() => ({}));  // a sentence, or a list from the input checks
+  throw new Error(detail?.[0]?.msg || detail || "The server did not answer. Try again in a minute.");
+}
+
+// ---------- log in, sign up, profile: one form ----------
+
+const DOOR = {
+  login:   {title: "Log in", other: "New here? Create an account", call: ["POST", "/api/auth/login"]},
+  signup:  {title: "Create an account", other: "Have an account? Log in", call: ["POST", "/api/auth/signup"]},
+  profile: {title: "Save your profile", other: "Back to the chat", call: ["PUT", "/api/me"]},
+};
+
+function openDoor(m) {
+  mode = m;
+  $("door-title").textContent = $("go").textContent = DOOR[m].title;
+  $("switch").textContent = DOOR[m].other;
+  $("door-error").textContent = "";
+  $("account").hidden = $("account").disabled = m === "profile";  // a disabled fieldset is not sent
+  $("prefs").hidden = $("prefs").disabled = m === "login";
+  $("chat").hidden = true;
+  door.hidden = false;
+}
+
+door.onsubmit = async e => {
+  e.preventDefault();
+  const form = new FormData(door);
+  const body = {...Object.fromEntries(form), allergens: form.getAll("allergens"), budget: Number(form.get("budget")) || null};
+  try {
+    const answer = await (await api(...DOOR[mode].call, body)).json();
+    if (answer.token) localStorage.setItem("twiggy_token", token = answer.token);
+    await openChat();
+  } catch (err) {
+    $("door-error").textContent = err.message;
+  }
+};
+
+$("switch").onclick = () => mode === "profile" ? openChat() : openDoor(mode === "login" ? "signup" : "login");
+
+$("profile").onclick = () => {
+  openDoor("profile");
+  for (const el of $("prefs").elements)
+    if (el.type === "checkbox") el.checked = me.allergens.includes(el.value);
+    else el.value = me[el.name] ?? "";
+};
+
+function logOut() {
+  localStorage.removeItem("twiggy_token");
+  location.reload();
+}
+$("log-out").onclick = logOut;
+
+// ---------- the chat ----------
+
+async function openChat() {
+  me = await (await api("GET", "/api/me")).json();
+  drawCart(await (await api("GET", "/api/cart")).json());
+  $("profile").textContent = [me.diet, ...me.allergens.map(a => `no ${a}`), me.city].join(", ");
+  door.hidden = true;
+  $("chat").hidden = false;
+  $("text").focus();
+}
+
+$("say").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("text").value;
+  let reply, step, ended;
+  $("text").value = "";
+  $("send").disabled = log.ariaBusy = true;
+  add(log, "p", text, "user");
+  try {
+    const r = await api("POST", "/api/genie/chat", {text, new: fresh});
+    fresh = false;
+    $("wait").hidden = true;  // the server has the message; its last event says if a yes would still order
+    for await (const ev of events(r.body)) {
+      if (ev.type === "delta") {
+        reply ??= add(log, "p");
+        reply.textContent += ev.text;
+      } else if (ev.type === "tool_call") {
+        reply = null;
+        step = add(log, "details");
+        add(step, "summary", `${ev.name} ${ev.args ?? ""} `);
+      } else if (ev.type === "tool_result") {
+        finishStep(step, ev);
+      } else {  // final, or error
+        $("wait").hidden = !ev.awaiting_yes;
+        if (ev.type === "error") throw new Error(ev.text);
+        ended = true;
+        if (!reply || ev.reason !== "answer") add(log, "p", ev.text);
+      }
+      log.scrollTop = log.scrollHeight;
+    }
+    if (!ended) throw new Error("The connection dropped. Check your cart, then send that again.");
+  } catch (err) {
+    add(log, "p", err.message, "error");
+    $("text").value = text;
+  }
+  log.scrollTop = log.scrollHeight;
+  $("send").disabled = log.ariaBusy = false;
+};
+
+async function* events(body) {  // server-sent events: "data: {json}" and a blank line
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let buffer = "";;) {
+    const {value, done} = await reader.read();
+    if (done) return;
+    const parts = (buffer + value).split("\n\n");
+    buffer = parts.pop();  // the last part may be incomplete
+    for (const part of parts) if (part.startsWith("data: ")) yield JSON.parse(part.slice(6));
+  }
+}
+
+function finishStep(step, {name, result: r}) {  // one line per call; it opens to the full result
+  const found = r.restaurants || r.dishes;
+  add(step.firstChild, "b", r.error ? r.reason || r.error : found ? `${found.length} found` : rupees(r.total), r.error && "error");
+  add(step, "pre", JSON.stringify(r, null, 1));
+  if (name === "place_order" && !r.error) drawCart({lines: []});
+  else if (r.lines && !r.order_id) drawCart(r);
+}
+
+function drawCart(cart) {
+  $("lines").replaceChildren();
+  for (const l of cart.lines) add($("lines"), "li", `${l.quantity} x ${l.name}, ${rupees(l.line_total)}`);
+  $("total").textContent = cart.lines.length ? `${cart.restaurant_name}: ${rupees(cart.total)}, about ${cart.eta_minutes} min` : "Nothing here yet.";
+}
+
+if (token) openChat().catch(err => { openDoor("login"); $("door-error").textContent = err.message; });
+else openDoor("login");
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""LLM adapter without the network. Run: python3 -m unittest -v"""
+"""The Gemini call without the network. Run: python3 -m unittest tests.test_llm -v"""
 import io
 import json
 import os
@@ -6,35 +6,50 @@ import unittest
 import urllib.error
 from unittest import mock
 
-from genie import llm as L
-
-MSG = {"role": "assistant", "content": None, "tool_calls": [
-    {"id": "1", "type": "function", "function": {"name": "view_cart", "arguments": "{}"},
-     "extra_content": {"google": {"thought_signature": "sig"}}}]}
+from genie.llm import llm
 
 
-def reply():
-    return io.BytesIO(json.dumps({"choices": [{"message": MSG}], "usage": {"prompt_tokens": 10, "completion_tokens": 3}}).encode())
+def stream(*chunks):
+    return io.BytesIO(b"".join(b"data: " + json.dumps(c).encode() + b"\n\n" for c in chunks) + b"data: [DONE]\n\n")
 
 
-class Adapter(unittest.TestCase):
-    @mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"})
-    @mock.patch("genie.llm.time.sleep")
-    def test_retries_429_meters_tokens_and_keeps_the_signature(self, _sleep):
-        busy = urllib.error.HTTPError("u", 429, "busy", {}, None)
-        meter = {}
-        with mock.patch("genie.llm.urllib.request.urlopen", side_effect=[busy, reply()]) as op:
-            msg = L.make_llm(meter)([{"role": "user", "content": "hi"}], [])
-        self.assertEqual(op.call_count, 2)
-        self.assertEqual(msg, MSG)
-        self.assertEqual(meter, {"calls": 1, "in": 10, "out": 3})
+def delta(**d):
+    return {"choices": [{"delta": d}]}
 
-    @mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"})
-    def test_other_http_errors_raise(self):
-        bad = urllib.error.HTTPError("u", 400, "bad", {}, None)
-        with mock.patch("genie.llm.urllib.request.urlopen", side_effect=bad):
+
+@mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"})
+@mock.patch("genie.llm.time.sleep", mock.Mock())
+class Gemini(unittest.TestCase):
+    def ask(self, *replies, meter=None):
+        with mock.patch("genie.llm.urllib.request.urlopen", side_effect=replies) as self.post:
+            return list(llm([{"role": "user", "content": "hi"}], [], meter))
+
+    def test_text_comes_in_pieces_and_tokens_count_once_with_thinking(self):
+        meter = {"calls": 0, "in": 0, "out": 0}
+        out = self.ask(stream({**delta(content="Hel"), "usage": {"prompt_tokens": 10, "completion_tokens": 1, "total_tokens": 48}},
+                              {**delta(content="lo"), "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 50}}), meter=meter)
+        self.assertEqual(out, ["Hel", "lo", {"role": "assistant", "content": "Hello"}])
+        self.assertEqual(meter, {"calls": 1, "in": 10, "out": 40})
+
+    def test_tool_calls_keep_the_signature_and_their_own_arguments(self):
+        sig = {"google": {"thought_signature": "s"}}
+        *_, msg = self.ask(stream(
+            delta(tool_calls=[{"index": 0, "id": "a", "type": "function", "extra_content": sig,
+                               "function": {"name": "get_menu", "arguments": '{"restaurant'}}]),
+            delta(tool_calls=[{"index": 0, "function": {"arguments": '_id": "R001"}'}}]),
+            delta(tool_calls=[{"id": "b", "type": "function", "function": {"name": "view_cart", "arguments": "{}"}}])))
+        self.assertEqual(msg, {"role": "assistant", "content": None, "tool_calls": [
+            {"id": "a", "type": "function", "extra_content": sig,
+             "function": {"name": "get_menu", "arguments": '{"restaurant_id": "R001"}'}},
+            {"id": "b", "type": "function", "function": {"name": "view_cart", "arguments": "{}"}}]})
+
+    def test_busy_is_tried_again_and_other_errors_are_raised(self):
+        busy, bad = (urllib.error.HTTPError("u", code, "", {}, None) for code in (429, 400))
+        self.assertEqual(self.ask(busy, busy, stream(delta(content="Hi")))[-1]["content"], "Hi")
+        for replies, calls in (((busy, busy, busy), 3), ((bad,), 1)):
             with self.assertRaises(urllib.error.HTTPError):
-                L.make_llm()([], [])
+                self.ask(*replies)
+            self.assertEqual(self.post.call_count, calls)
 
 
 if __name__ == "__main__":
