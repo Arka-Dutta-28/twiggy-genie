@@ -14,7 +14,14 @@ Read `BRIEF.md` (verbatim, never edit), then `PLAN.md`, `TASKS.md`, `DECISIONS.m
 
 Take a row in `TASKS.md`: put your name in Owner, work only in your own worktree and branch, set Status, add a merge note when done. Never edit another agent's worktree.
 
-## Rules
+## New rules (Arka, 23 Dec). They come first, until the live link passes everything in `BRIEF.md`
+1. **Brief first.** Build only what these need: M1 to M6, the tool contract, the Genie page (streaming chat, visible tool calls, live cart panel) and the submission checklist. Before each change, name the item it serves. If it serves none, write it under "Later" in `TASKS.md` and move on. No G2, G3 or bonus work yet.
+2. **Least code that passes.** Reuse what the repo has, then the standard library, then a package already in `requirements.txt`. No new package, framework, build step, helper or option unless an item in rule 1 fails without it. Before you write "ready to merge", delete unused code and tell Arka the lines added and removed.
+3. **Never cut these to save lines**: login and input checks, the confirmation id, the allergen, diet and ₹2,000 checks, and the tests that prove them.
+
+The model and its call limits are D12 in `DECISIONS.md`.
+
+## Standing rules
 1. **Contract exactly as the brief says**: `/mcp` (Streamable HTTP, bearer token per user), the eight tool names, `POST /api/eval/token` and its JSON shape. A test fails on any rename.
 2. **Safety lives in code, not in the prompt**: the confirmation id (issued by `preview_order`, single use, expiring, bound to user and cart contents), allergen and diet checks, the ₹2,000 re-ask, treating restaurant text as data. The prompt may repeat them; the code must enforce them.
 3. **Commits**: small, clear messages, on every day from 21 to 27 Dec (they read the history). No squash or history rewrite. Commit and push only with Arka's yes; one yes covers the session's commits on that task.
