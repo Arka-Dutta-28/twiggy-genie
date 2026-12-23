@@ -86,7 +86,7 @@ If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and mu
 - Robustness (fixed 23 Dec after codex's review): arguments that are valid JSON but not an object (`[]`) return an error instead of crashing; when one LLM step holds `ask_user` and other calls, the other calls do not run (a question means wait); a failed `view_cart` refresh only skips the cart panel update and does not end the turn.
 - If lead adds a cart-editing tool, it must go in `CART_CHANGERS`, or an old preview stays valid. The server's cart hash check would still catch it.
 
-**Where AI wrote it and how it was checked.** Claude (team session) wrote `agent.py`, `stub_tools.py` and `tests/test_agent.py`. There are 12 tests (`python3 -m unittest -v`). I switched the gate off and 4 of the 5 gate tests failed, so the tests do catch a missing gate.
+**Where AI wrote it and how it was checked.** Claude (team session) wrote `agent.py`, `stub_tools.py` and `tests/test_agent.py`. There are 22 agent tests (`python3 -m unittest tests.test_agent -v`). I switched the gate off and 4 of the 5 gate tests failed, so the tests do catch a missing gate.
 
 ## genie/stub_tools.py
 
@@ -98,6 +98,8 @@ A stand-in for the eight MCP tools, kept in memory, with three dishes from R001.
 
 One POST to Gemini's OpenAI-compatible endpoint (`/v1beta/openai/chat/completions`, model `gemini-3.8-flash`, stable and with a free tier; it replaced `gemini-3-flash-preview` on 23 Dec because Google can retire previews). It uses stdlib `urllib`, so there is no SDK. It retries 429 and 5xx with backoff, and counts calls and tokens in `meter` for the eval's cost column. It returns the assistant message untouched. That matters because Gemini 3 puts a thought signature in each tool call, and the next request must send it back, or Gemini rejects it. The key comes from `GEMINI_API_KEY` in `.env`. Tests mock `urlopen`, so they make no network calls.
 
+**Streaming (added 23 Dec).** `make_llm(stream=True)` returns the reply in pieces: each bit of text as it arrives, then the whole message. `read_stream` rebuilds that message. A tool call can arrive split over several chunks, so `_merge_call` joins the pieces by the call's id. It ignores the chunk's `index`, because some servers number every parallel call 0. The eval uses `stream=False`, because only that path counts tokens.
+
 ## genie/mcp_client.py
 
 **What it does.** `MCPTools.connect(base_url, token)` opens the official MCP SDK client on `/mcp` with the user's bearer token. `openai_tools` is the server's tool list in the format the LLM needs. Calling the object, `tools(name, args)`, runs one tool and returns its data as a dict. A refusal (`is_error`) becomes `{"error": "<the server's sentence>"}`, so the LLM can read why and tell the user.
@@ -107,3 +109,27 @@ One POST to Gemini's OpenAI-compatible endpoint (`/v1beta/openai/chat/completion
 **What breaks it.** A server that is down: `connect` raises, and the page has to say so. A call that takes over 30 seconds raises, and the loop hands that to the LLM as an error. Forgetting `close()` leaves a thread and a connection open.
 
 **Where AI wrote it and how it was checked.** Claude (team), from the installed SDK 2.4.0 source. Three tests use a small in-process MCP server: tool listing, a result and a refusal, and the full agent loop over MCP. A fourth test runs against a live server when `TWIGGY_BASE_URL` is set.
+
+## genie/web.py (chat API)
+
+**What it does.** Four routes: the page, the saved chat, one chat turn, and "new chat". A turn finds the user from the bearer token, loads the saved chat, opens `/mcp` with the same token, and sends each event from `run_turn` to the browser as it happens (server-sent events).
+
+**Why this way.**
+- *The chat is stored in Postgres* (`genie_sessions`, one row per user), not in memory. On Vercel the next message can reach another copy of the app. That copy would not know what "it" means in "make it two", or that a preview is waiting for a yes.
+- *It is saved before each step is sent.* If the tab closes, at most the step in progress is lost. A tool call that never got its result is closed on the next turn with "interrupted; the result is unknown", because the LLM API rejects a call without a result.
+- *The LLM gets diet, allergens, city and budget, and never the name or email.* The delivery address does reach it, inside `preview_order`'s result.
+- *The address of `/mcp` is `PUBLIC_URL` from `app/mcp_server.py`*, so there is one place that knows it. My first version read the variable itself and would have called `localhost` on Vercel.
+
+**What breaks it.** A database without the new table: run `python -m db.seed` once on each. No `GEMINI_API_KEY`: the page says so. Two tabs chatting at once: the last one saved wins, but a double order is still impossible, because the server uses each confirmation id once. A very long chat: the whole history goes to the LLM at every step, so it costs more tokens until "New chat".
+
+## genie/chat.html (the page)
+
+**What it does.** One file with plain HTML, CSS and JavaScript: log in, sign up, edit profile, the chat, one line per tool call (it opens to the exact input and output), and the cart as a kitchen order ticket. The ticket shows "Waiting for your yes" only while the server holds a preview, so it is a fact from the code, not the LLM's words.
+
+**Why this way.** No framework and no build step, so I can explain every line. It reads the stream with `fetch`, because the browser's `EventSource` cannot send a bearer token. All text goes in through `textContent`, never `innerHTML`, so a restaurant name cannot inject HTML.
+
+**What breaks it.** The two fonts come from Google Fonts. If they are blocked, the page uses the system font.
+
+**Where AI wrote it and how it was checked.** Claude (team) wrote both files. Seven tests run a real server with the real `/mcp` and Postgres and a scripted LLM. Then a real browser, desktop and phone size, against a scripted stand-in for Gemini: order, "make it two", "no" then a stray "yes", two yeses for ₹2,401, the peanut refusal, a clarifying question, a reload in the middle of a preview, an expired login. Two breaks made on purpose (chat never saved, no repair of a cut-off turn) were caught by the tests. Found in the browser and fixed: moving city kept the old city's address. **Not checked yet: a real Gemini reply.**
+
+`scripts/genie_dev.py` runs the app with this page until lead adds the router to `app/main.py`. Then delete it.

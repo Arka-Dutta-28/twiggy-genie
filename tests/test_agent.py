@@ -196,6 +196,25 @@ class ReviewFixes(Base):
         self.assertFalse([e for e in ev if e["type"] == "cart"])
 
 
+class Streaming(Base):
+    def test_text_pieces_become_delta_events(self):
+        ev = self.turn("hi", lambda m, t: iter(["Hel", "lo", say("Hello")]))
+        self.assertEqual([e.get("text") for e in ev], ["Hel", "lo", "Hello"])
+        self.assertEqual([e["type"] for e in ev], ["delta", "delta", "final"])
+
+    def test_cut_off_turn_is_repaired_before_the_next_one(self):
+        cut = run_turn(self.s, "dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001"))), self.tools, TOOLS)
+        self.assertEqual(next(cut)["type"], "tool_call")
+        cut.close()  # the connection drops before the tool result exists
+        llm = ScriptedLLM(say("Let me check."))
+        self.turn("hello?", llm)
+        self.assertEqual([m["role"] for m in llm.seen[0]], ["system", "user", "assistant", "tool", "user"])
+        self.assertIn("interrupted", llm.seen[0][3]["content"])
+
+    def test_empty_reply_is_not_shown_as_a_blank(self):
+        self.assertIn("did not get an answer", self.turn("hi", ScriptedLLM(say(None)))[-1]["text"])
+
+
 class Clarify(Base):
     def test_one_question_ends_the_turn_and_is_not_offered_again(self):
         llm = ScriptedLLM(use(call("ask_user", question="What are you in the mood for?")))

@@ -37,5 +37,37 @@ class Adapter(unittest.TestCase):
                 L.make_llm()([], [])
 
 
+class Stream(unittest.TestCase):
+    """The chat page streams: text pieces first, then one whole message."""
+    def read(self, *deltas):
+        lines = [b"data: " + json.dumps({"choices": [{"delta": d}]}).encode() + b"\n" for d in deltas]
+        return list(L.read_stream([*lines, b"\n", b"data: [DONE]\n"]))
+
+    def test_text_pieces_then_the_message(self):
+        self.assertEqual(self.read({"role": "assistant", "content": "Hel"}, {"content": "lo"}, {}),
+                         ["Hel", "lo", {"role": "assistant", "content": "Hello"}])
+
+    def test_tool_calls_whole_split_and_all_numbered_zero(self):
+        sig = {"google": {"thought_signature": "s"}}
+        *_, msg = self.read(
+            {"tool_calls": [{"index": 0, "id": "a", "function": {"name": "get_menu", "arguments": '{"restaurant'}, "extra_content": sig}]},
+            {"tool_calls": [{"index": 0, "function": {"arguments": '_id": "R001"}'}}]},
+            {"tool_calls": [{"index": 0, "id": "b", "function": {"name": "view_cart", "arguments": "{}"}}]},
+            {"tool_calls": [{"index": 0, "function": {"name": "preview_order"}}]})
+        first, second, third = msg["tool_calls"]
+        self.assertEqual(first, {"id": "a", "type": "function", "extra_content": sig,
+                                 "function": {"name": "get_menu", "arguments": '{"restaurant_id": "R001"}'}})
+        self.assertEqual((second["id"], second["function"]["name"]), ("b", "view_cart"))
+        self.assertTrue(third["id"])  # a call that came without an id gets one
+        self.assertIsNone(msg["content"])
+
+    @mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"})
+    def test_stream_option_asks_for_a_stream(self):
+        body = io.BytesIO(b'data: {"choices": [{"delta": {"content": "Hi"}}]}\n\ndata: [DONE]\n')
+        with mock.patch("genie.llm.urllib.request.urlopen", return_value=body) as op:
+            self.assertEqual(list(L.make_llm(stream=True)([], []))[-1]["content"], "Hi")
+        self.assertTrue(json.loads(op.call_args[0][0].data)["stream"])
+
+
 if __name__ == "__main__":
     unittest.main()

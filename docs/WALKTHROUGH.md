@@ -165,16 +165,38 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 - The loop's only early exits are a final answer and a question. The step-cap message comes after the loop. In Round 1 my exit sat inside the loop and it stopped after one tool round, so this one is tested: three LLM calls must see the two earlier tool results.
 - Tool errors, bad JSON and blocked calls go back to the LLM as data, so it can fix the call. Only the step cap ends a stuck turn.
 - Messages use the OpenAI chat format, which Gemini, Groq and OpenRouter all accept. The adapter is one stdlib POST, with no SDK to explain.
-- The LLM and the tools are passed in as functions, so 15 agent tests run with a scripted LLM and an in-memory stub: no network, no cost, under a second.
+- The LLM and the tools are passed in as functions, so 22 agent tests run with a scripted LLM and an in-memory stub: no network, no cost, under a second.
 
 **What breaks it.**
 - A model that writes its question as plain text instead of calling `ask_user`. That still works for the user, but the one-question limit is not counted. The eval transcripts will show how often this happens.
+- A preview and another question in the same reply ("Total ₹343. Add a drink?"): a "yes" then counts for the order, because code cannot tell which question it answers. The ticket says "Waiting for your yes. Nothing is ordered yet." whenever a yes would order, so the user can see it.
 - The yes pattern is strict, so "sure, place it" is not a yes and Genie asks once more. This is safe but can annoy users. We widen the pattern only if the transcripts show it.
 - A new cart-editing tool that is not added to `CART_CHANGERS` would leave an old preview open. The server's cart check still stops it.
 - Gemini's free tier rate limits: the adapter retries 429 and 5xx three times with backoff, then fails, and the eval counts that intent as failed.
 
-**Where AI wrote it.** Claude (team) wrote the loop, the stub, the adapter and 17 tests. Checks:
+**Where AI wrote it.** Claude (team) wrote the loop, the stub, the adapter, the MCP client, the page and 38 tests. Checks:
 - Codex's review (22 Dec) found four real bugs: a "no" did not cancel the approval, a question did not stop other calls in the same step, `[]` as arguments crashed the loop, and a failed cart refresh ended the turn. Each fix has a test, and all four tests failed on the old code (23 Dec).
 - Turning the yes gate off made 4 of the 5 gate tests fail. Removing the second-yes block made 2 of the 3 large-order tests fail. In each case the test that still passed was the one where the order should go through.
 - A test caught that `json.dumps` sent "₹" as `\u20b9`. Fixed with `ensure_ascii=False`.
 - The Gemini endpoint and model come from Google's OpenAI-compatibility docs (checked 22 Dec), not from memory. No live call yet: the only approved LLM budget is pro's eval run.
+
+## Chat page (`genie/web.py`, `genie/chat.html`, T6)
+
+**The idea.** The page shows what Genie does while it does it: the reply as it is written, one line per tool call, and the cart as a kitchen order ticket. The server decides everything. The page only draws the events it gets.
+
+**One request, traced.** The user has one dosa previewed and types "make it two".
+1. The browser sends `POST /api/genie/chat` with the text and the user's token. `signed_in` finds the user.
+2. `events` loads the saved chat from `genie_sessions`. That is how "it" still means the dosa, even if another copy of the app handled the last message. It connects to `/mcp` with the same token.
+3. `run_turn` starts. "make it two" is not a yes, so the old preview is dropped. The LLM calls `add_to_cart(D0001, 2)`. The page gets `tool_call` and draws a line that says "running", then `tool_result` (₹686), then `cart`, and the changed line on the ticket is marked in yellow.
+4. The LLM calls `preview_order` and then writes its reply. Each piece of text arrives as a `delta` event and the reply grows on the screen.
+5. `final` arrives with `awaiting_yes: true`, read from the stored preview. The ticket says "Waiting for your yes. Nothing is ordered yet."
+
+**Why this way.**
+- The chat is in Postgres, because Vercel can run several copies of the app and memory belongs to only one of them.
+- Each step is saved before it is sent. A closed tab cannot lose an order that was placed.
+- Genie calls `/mcp` over HTTP with the user's own token, like Claude Desktop. It has no private way around the guardrails.
+- "Waiting for your yes" comes from the code's stored preview, not from the LLM's text.
+
+**What breaks it.** A database without the `genie_sessions` table, a missing `GEMINI_API_KEY` (the page says so), or the free tier's rate limit (the page says Genie is busy). A very long chat costs more tokens at every step.
+
+**Where AI wrote it.** Claude (team). Checked with 7 end-to-end tests on a real server and Postgres, and in a real browser with a scripted LLM. Two problems were found before the merge: on Vercel the page would have called `localhost` (found by reading lead's deploy commit), and changing city kept the old city's address (found by looking at the profile form).

@@ -5,12 +5,13 @@ with the user's bearer token, so Genie uses exactly the tools every other MCP cl
     run_turn(session, text, llm, tools, tools.openai_tools)     # tools(name, args) -> dict
     tools.close()
 
-The agent loop is plain synchronous Python and the SDK is async. One background thread runs an
-event loop, and one task in it holds the MCP connection open for the whole chat (the SDK must open
-and close it in the same task). Each tool call is handed to that loop and waited for.
+The agent loop is plain synchronous Python and the SDK is async. So one background thread runs an
+event loop whose main task holds the MCP connection open (the SDK must open and close it in the
+same task). Each tool call is handed to that loop and waited for.
 """
 import asyncio
 import concurrent.futures
+import contextlib
 import threading
 
 import httpx2
@@ -29,15 +30,9 @@ def to_openai(tool):
 class MCPTools:
     def __init__(self, target, http=None):
         """target: anything mcp.Client accepts (a transport, or an in-process server in tests)."""
-        self._loop = asyncio.new_event_loop()
-        threading.Thread(target=self._loop.run_forever, daemon=True, name="mcp-client").start()
         self._ready = concurrent.futures.Future()
-        self._served = asyncio.run_coroutine_threadsafe(self._serve(target, http), self._loop)
-        try:
-            self.openai_tools = self._ready.result(TIMEOUT_S)
-        except BaseException:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            raise
+        threading.Thread(target=asyncio.run, args=(self._serve(target, http),), daemon=True, name="mcp-client").start()
+        self.openai_tools = self._ready.result(TIMEOUT_S * 2)
 
     @classmethod
     def connect(cls, base_url, token):
@@ -45,17 +40,16 @@ class MCPTools:
         return cls(streamable_http_client(f"{base_url.rstrip('/')}/mcp", http_client=http), http)
 
     async def _serve(self, target, http):
-        self._closing = asyncio.Event()
+        self._loop, self._closing = asyncio.get_running_loop(), asyncio.Event()
         try:
             async with Client(target) as client:
                 self._client = client
-                tools = (await client.list_tools()).tools
-                self._ready.set_result([to_openai(t) for t in tools])
+                self._ready.set_result([to_openai(t) for t in (await client.list_tools()).tools])
                 await self._closing.wait()
-        except BaseException as e:
-            if not self._ready.done():
-                self._ready.set_exception(e)
-            raise
+        except Exception as e:
+            if self._ready.done():
+                raise
+            self._ready.set_exception(e)  # raised in __init__, in the caller's thread
         finally:
             if http is not None:
                 await http.aclose()
@@ -69,8 +63,7 @@ class MCPTools:
         return r.structured_content if r.structured_content is not None else {"error": "tool returned no data"}
 
     def close(self):
-        self._loop.call_soon_threadsafe(self._closing.set)
-        try:
-            self._served.result(TIMEOUT_S)
-        finally:
-            self._loop.call_soon_threadsafe(self._loop.stop)
+        """Ask the connection to close and do not wait: when a user closes the tab, this can run on the web
+        server's own event loop, and waiting there would stop every other request."""
+        with contextlib.suppress(RuntimeError):  # the loop has already ended
+            self._loop.call_soon_threadsafe(self._closing.set)
