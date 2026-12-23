@@ -4,14 +4,13 @@ The assertions come from BRIEF.md (M1 to M5) and the confirmation rules in AGENT
 
 ## Run
 
-Use Python 3. Install the test dependency if needed.
+Use Python 3 with the project dependencies from `requirements.txt`.
 
 ```sh
-python3 -m pip install -r tests/requirements.txt
 python3 -m unittest discover -s tests -v
 ```
 
-The second command runs local client checks and skips live suites unless configured. A skip does not count as a live pass.
+The command runs local client checks and skips live suites unless configured. A skip does not count as a live pass.
 
 The supplied `fixture.example.json` uses the frozen schema and actual Bengaluru catalogue dishes. The confirmation TTL is five minutes and the lifecycle runs in real minutes. The poll interval is shorter than the shortest status step. Keep fixtures free of tokens and personal data.
 
