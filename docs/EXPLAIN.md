@@ -37,6 +37,13 @@
 ## app/db.py
 **What it does.** One connection pool. `with pool.connection() as conn:` is one transaction.
 **Why this way.** `min_size=0` holds no idle connection, so Neon can suspend and the free compute hours last. `prepare_threshold=None` because a pooled (PgBouncer) URL can break server-side prepared statements.
+`check_connection` tests a connection before each use. Neon closes connections when it sleeps after 5 idle minutes; without the check, the first request after a quiet spell failed (reproduced 23 Dec by cutting a connection, now a test). It costs one extra round trip per request.
+
+## vercel.json, .python-version, .vercelignore (deploy)
+**What it does.** Vercel finds `app` in `app/main.py` by itself and installs `requirements.txt`. `vercel.json` puts the functions in Singapore, next to the database. `.python-version` pins 3.12, the version we test on. `.vercelignore` keeps `.env` out if someone deploys with the CLI.
+**Why this way.** The deploy runs from GitHub, so only committed files reach it. The MCP server's public address comes from `VERCEL_PROJECT_PRODUCTION_URL`, so there is one setting less to get wrong.
+**What breaks it.** A missing `DATABASE_URL` in Vercel's settings: the app stops at import. Locally, an unquoted Neon URL in `.env`: the shell cuts it at the `&`.
+**AI and checking.** Claude (lead), from Vercel's docs read on 23 Dec.
 
 ## app/commerce.py (T2)
 **What it does.** Search, menu, cart, preview, place, track, cancel. ETA and order status. Raises `Refused` with one sentence when a rule says no.

@@ -10,6 +10,8 @@ pool = ConnectionPool(
     min_size=0,  # hold no idle connection, so Neon can suspend and the free compute hours last
     max_size=5,
     max_idle=60,
+    # Neon closes connections when it suspends (5 idle minutes). Test each one before use, or the next request fails.
+    check=ConnectionPool.check_connection,
     # prepare_threshold=None: no server-side prepared statements, which a pooled (PgBouncer) URL can break.
     kwargs={"row_factory": dict_row, "prepare_threshold": None},
     open=True,

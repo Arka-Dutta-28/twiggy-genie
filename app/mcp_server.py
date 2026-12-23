@@ -19,7 +19,9 @@ from pydantic import BaseModel, Field
 
 from app import auth, commerce
 
-PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000")
+# Vercel sets VERCEL_PROJECT_PRODUCTION_URL (a host without https://), so production needs no PUBLIC_URL.
+_vercel_host = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+PUBLIC_URL = os.environ.get("PUBLIC_URL") or (f"https://{_vercel_host}" if _vercel_host else "http://localhost:8000")
 
 
 class DbTokenVerifier:
