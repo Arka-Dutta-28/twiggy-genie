@@ -156,6 +156,46 @@ class LargeOrder(Base):
         self.assertNotIn("confirm_large_order", dict(sent)["place_order"])
 
 
+class ReviewFixes(Base):
+    """Codex's four findings of 22 Dec, plus the small-order case of the first."""
+    def test_no_then_yes_to_something_else_never_orders(self):
+        for qty in (1, 7):  # small order and one above ₹2,000
+            self.setUp()
+            self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001", quantity=qty)), use(call("preview_order")), say("Yes?")))
+            if qty == 7:
+                self.turn("yes", ScriptedLLM(place_with_preview_id, say("Above ₹2,000. Yes again?")))
+            self.turn("no, do not order", ScriptedLLM(say("Okay. Want the menu?")))
+            llm = ScriptedLLM(place_with_preview_id, say("Here is the menu."))
+            self.turn("yes", llm)
+            self.assertIn("No current preview", llm.seen[1][-1]["content"], qty)
+            self.assertEqual(self.tools.orders, {}, qty)
+
+    def test_ask_in_a_batch_runs_nothing_else(self):
+        llm = ScriptedLLM(use(call("add_to_cart", dish_id="D0001"), call("ask_user", question="Which dosa?")))
+        ev = self.turn("a dosa", llm)
+        self.assertEqual(self.tools.cart, {})
+        self.assertEqual(ev[-1]["reason"], "question")
+        self.assertIn("not run", self.s.messages[-3]["content"])
+
+    def test_non_object_arguments_are_an_error_not_a_crash(self):
+        llm = ScriptedLLM(use(call("ask_user", raw="[]")), use(call("place_order", raw='"x"')), say("ok"))
+        self.turn("x", llm)
+        self.assertIn("JSON object", llm.seen[1][-1]["content"])
+        self.assertIn("JSON object", llm.seen[2][-1]["content"])
+
+    def test_failed_cart_refresh_keeps_the_turn_going(self):
+        real = self.tools
+        def flaky(n, a):
+            if n == "view_cart":
+                raise ConnectionError("refresh failed")
+            return real(n, a)
+        self.tools = flaky
+        ev = self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), say("Added.")))
+        self.assertEqual(ev[-1]["reason"], "answer")
+        self.assertEqual(real.cart, {"D0001": 1})
+        self.assertFalse([e for e in ev if e["type"] == "cart"])
+
+
 class Clarify(Base):
     def test_one_question_ends_the_turn_and_is_not_offered_again(self):
         llm = ScriptedLLM(use(call("ask_user", question="What are you in the mood for?")))

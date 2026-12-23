@@ -94,11 +94,21 @@ def _place_order_gate(session: Session, args: dict, user_text: str) -> str | Non
     return None
 
 
-def _run_one(session, name, raw_args, user_text, call_tool):
+def _parse(raw):
+    """-> (args, None) or ({}, error). Arguments must be a JSON object; [] or "x" would crash .get()."""
     try:
-        args = json.loads(raw_args or "{}")
+        args = json.loads(raw or "{}")
     except json.JSONDecodeError as e:
         return {}, {"error": f"arguments are not valid JSON: {e}"}
+    if not isinstance(args, dict):
+        return {}, {"error": "arguments must be a JSON object"}
+    return args, None
+
+
+def _run_one(session, name, raw_args, user_text, call_tool):
+    args, err = _parse(raw_args)
+    if err:
+        return args, err
     if name == "place_order":
         blocked = _place_order_gate(session, args, user_text)
         if blocked:
@@ -121,6 +131,10 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
     """One user turn. Loops LLM -> tools -> LLM until a final answer, a question, or the step cap."""
     session.turn += 1
     session.messages.append({"role": "user", "content": user_text})
+    if not YES.match(user_text):
+        # Any reply that is not a yes ("no", "what's the ETA?") ends the pending approval, so a later
+        # yes to some other question can never place the order. The LLM must preview again.
+        session.preview = None
     can_ask = not session.asked_last_turn
     session.asked_last_turn = False
     offered = tools + ([ASK_TOOL] if can_ask else [])
@@ -135,18 +149,23 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
             return
 
         question = None
+        asking = any(c["function"]["name"] == "ask_user" for c in calls)
         for c in calls:
             name, raw = c["function"]["name"], c["function"].get("arguments")
             if name == "ask_user":
                 args, result = _ask(raw, can_ask, question)
                 if "error" not in result:
                     question = args["question"]
+            elif asking:  # a question means wait for the answer: act on nothing in the same batch
+                result = {"error": "not run: you asked the user a question in this step; wait for the answer"}
             else:
                 yield {"type": "tool_call", "name": name, "args": raw}
                 args, result = _run_one(session, name, raw, user_text, call_tool)
                 yield {"type": "tool_result", "name": name, "result": result}
                 if name in CART_TOOLS and "error" not in result:
-                    yield {"type": "cart", "cart": call_tool("view_cart", {})}
+                    cart = _refresh_cart(call_tool)
+                    if cart is not None:
+                        yield {"type": "cart", "cart": cart}
             session.messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, ensure_ascii=False)})
 
         if question:
@@ -161,11 +180,19 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
     yield {"type": "final", "text": text, "reason": "step_cap"}
 
 
-def _ask(raw, can_ask, already):
+def _refresh_cart(call_tool):
+    """view_cart for the cart panel. The change already happened, so a failed refresh only skips the panel update."""
     try:
-        args = json.loads(raw or "{}")
-    except json.JSONDecodeError as e:
-        return {}, {"error": f"arguments are not valid JSON: {e}"}
+        cart = call_tool("view_cart", {})
+    except Exception:
+        return None
+    return cart if isinstance(cart, dict) and "error" not in cart else None
+
+
+def _ask(raw, can_ask, already):
+    args, err = _parse(raw)
+    if err:
+        return args, err
     q = str(args.get("question", "")).strip()
     if not can_ask or already:
         return args, {"error": "You already asked one clarifying question. Act on the answer with sensible defaults."}

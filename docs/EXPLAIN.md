@@ -68,6 +68,7 @@
 2. that preview was shown in an *earlier* turn, so it cannot be previewed and placed in one breath;
 3. the user's whole message is a yes ("yes", "haan", "go ahead"). "yes but make it two" is an edit, not a yes;
 4. the confirmation id is the one from that preview.
+A user message that is not a yes ("no", "what's the ETA?") drops the pending preview at the start of the turn, so check 1 fails until the LLM previews again. Without this, preview, then "no", then "yes" to some other question placed the order (codex found it for orders above ₹2,000 on 22 Dec; the same hole was there for small orders).
 If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and must ask again. The server checks the confirmation id as well (lead's T4). The server cannot know whether a human said yes, so only Genie can check that.
 
 **Why this way.** Messages use the OpenAI chat format because Groq, OpenRouter and Gemini all accept it, so the LLM adapter stays a thin POST whatever D2 decides. The LLM and the tools are plain functions passed in, so the tests run with a scripted LLM and a stub, with no network and no cost.
@@ -75,6 +76,7 @@ If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and mu
 **What breaks it.**
 - An LLM that answers in plain text instead of calling `ask_user` skips the one-question count. The evals will show how often this happens.
 - The yes regex is strict on purpose, so "sure, place it" is not a yes. Genie then asks once more. This is safe, and we can widen the regex if the evals show it annoys users.
+- Robustness (fixed 23 Dec after codex's review): arguments that are valid JSON but not an object (`[]`) return an error instead of crashing; when one LLM step holds `ask_user` and other calls, the other calls do not run (a question means wait); a failed `view_cart` refresh only skips the cart panel update and does not end the turn.
 - If lead adds a cart-editing tool, it must go in `CART_CHANGERS`, or an old preview stays valid. The server's cart hash check would still catch it.
 
 **Where AI wrote it and how it was checked.** Claude (team session) wrote `agent.py`, `stub_tools.py` and `tests/test_agent.py`. There are 12 tests (`python3 -m unittest -v`). I switched the gate off and 4 of the 5 gate tests failed, so the tests do catch a missing gate.

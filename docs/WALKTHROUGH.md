@@ -150,6 +150,8 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 2. *"make it two"*. The history from turn 1 is still in `session.messages`, so the LLM knows what "it" means and calls `add_to_cart("D0001", 2)`. Quantity is the new total (lead's rule). It then calls `preview_order`. The code saves the confirmation id, the turn number (2) and the total (₹686) in `session.preview`. The LLM shows the preview and asks for a yes.
 3. *"yes"*. The LLM calls `place_order(confirmation_id)`. Before anything reaches the server, `_place_order_gate` checks four things. There is a preview, and no `add_to_cart` came after it. The preview is from an earlier turn (2 < 3). The whole message matches the yes pattern. The id matches. All pass, so the call goes through and the server checks the id again.
 
+*If the user had said "no" in turn 3*, the code would drop the preview at the start of that turn. A later "yes" to some other question then fails the first check, and the LLM must preview again. Codex found the old version placed an order after exactly this "no, then yes".
+
 *If the total were ₹2,401 (7 dosas)*, the first "yes" would be blocked. The LLM gets back "The total is ₹2401, above ₹2,000. Tell the user the total and ask them to reply yes once more." On the next turn's "yes" the gate passes and sets `confirm_large_order: true` itself. The code strips that flag if the LLM tries to send it.
 
 **Why the confirmation id lives in code.** A prompt is a request to the model. Code is a rule. The server makes `place_order` fail without a fresh, single-use id tied to this user and this cart, so no client (Genie, Claude Desktop, a test script, or a model misled by an injected menu) can order something the user never previewed. The server cannot know whether a human said yes, though. So Genie adds its own gate, which checks the user's actual words in a later turn. Two layers: the server proves a preview happened, and Genie proves the user agreed to it.
@@ -172,6 +174,7 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 - Gemini's free tier rate limits: the adapter retries 429 and 5xx three times with backoff, then fails, and the eval counts that intent as failed.
 
 **Where AI wrote it.** Claude (team) wrote the loop, the stub, the adapter and 17 tests. Checks:
+- Codex's review (22 Dec) found four real bugs: a "no" did not cancel the approval, a question did not stop other calls in the same step, `[]` as arguments crashed the loop, and a failed cart refresh ended the turn. Each fix has a test, and all four tests failed on the old code (23 Dec).
 - Turning the yes gate off made 4 of the 5 gate tests fail. Removing the second-yes block made 2 of the 3 large-order tests fail. In each case the test that still passed was the one where the order should go through.
 - A test caught that `json.dumps` sent "₹" as `\u20b9`. Fixed with `ensure_ascii=False`.
 - The Gemini endpoint and model come from Google's OpenAI-compatibility docs (checked 22 Dec), not from memory. No live call yet: the only approved LLM budget is pro's eval run.
