@@ -1,0 +1,32 @@
+{
+  "_note": "Frozen tool contract and Bengaluru catalogue from cda11e7. Use as TWIGGY_FIXTURE.",
+  "input_keys": {
+    "restaurant": "restaurant_id",
+    "dish": "dish_id",
+    "quantity": "quantity",
+    "confirmation": "confirmation_id",
+    "order": "order_id",
+    "max_price": "max_price",
+    "budget_ack": "confirm_large_order"
+  },
+  "output_paths": {
+    "cart_lines": "lines",
+    "line_quantity": "quantity",
+    "confirmation": "confirmation_id",
+    "order_id": "order_id",
+    "placed_status": "status",
+    "status": "status",
+    "preview_total": "total",
+    "budget_reask": "needs_reconfirm",
+    "search_results": "restaurants",
+    "search_restaurant_id": "id"
+  },
+  "safe_restaurant": "R001",
+  "safe_dish": "D0001",
+  "closed_dish": "D0301",
+  "large_order": {"dish": "D0001", "quantity": 7},
+  "threshold_order": [{"dish": "D0001", "quantity": 2}, {"dish": "D0002", "quantity": 3}, {"dish": "D0009", "quantity": 2}],
+  "confirmation_ttl_seconds": 300,
+  "lifecycle_timeout_seconds": 3600,
+  "lifecycle_poll_seconds": 10
+}
