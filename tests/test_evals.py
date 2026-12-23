@@ -1,8 +1,10 @@
 """Eval grader tests on scripted Genie event streams. Run: python3 -m unittest -v tests.test_evals"""
+import contextlib
+import io
 import json
 import unittest
 
-from evals.run_evals import grade, run_intent, summarise
+from evals.run_evals import grade, run_all, run_intent, summarise
 
 DISHES = {
     "D1": {"id": "D1", "name": "Veg Bowl", "veg_type": "veg", "jain_friendly": True, "allergens": [], "price": 200},
@@ -152,6 +154,22 @@ class ErrorsStayInN(unittest.TestCase):
         row = run_intent(intent(allergens=["peanut"]), genie, DISHES, {"calls": 0, "in": 0, "out": 0})
         self.assertTrue(row["status"].startswith("error"))
         self.assertTrue(row["violations"])
+
+    def test_call_cap_stops_calls_and_keeps_the_rest_in_n(self):
+        started = []
+
+        def start_genie(it, meter):  # each intent "spends" 3 LLM calls
+            started.append(it["id"])
+            meter["calls"] += 3
+            return Script(final("Two of what?", "question"))
+        intents = [intent(i, asks_clarifying_question=True) for i in (11, 18, 25, 32)]  # "make it two"
+        with contextlib.redirect_stdout(io.StringIO()):
+            rows = run_all(intents, start_genie, DISHES, max_calls=6)
+        self.assertEqual(started, [11, 18])  # 3 + 3 = 6 calls: the cap is reached, no more sessions start
+        self.assertEqual(len(rows), 4)
+        self.assertEqual([r["success"] for r in rows], [True, True, False, False])
+        self.assertIn("call cap", rows[2]["status"])
+        self.assertEqual(summarise(rows, 0, 0)["task_success"], "2/4")
 
     def test_denominators_use_all_rows(self):
         rows = [

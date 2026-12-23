@@ -231,6 +231,24 @@ def summarise(rows, price_in, price_out):
     }
 
 
+def run_all(intents, start_genie, dishes, max_calls):
+    """One row per intent, in order. Once max_calls LLM calls are used, the rest are not run but stay in
+    N as errors. start_genie(intent, meter) -> genie_turn; a setup failure is graded as an error too."""
+    rows, last_start = [], 0.0
+    for intent in intents:
+        meter = {"calls": 0, "in": 0, "out": 0, "paused": 0.0, "last_start": last_start}
+        try:
+            if sum(r["llm_calls"] for r in rows) >= max_calls:
+                raise RuntimeError(f"not run: the {max_calls}-call cap was reached")
+            genie_turn = start_genie(intent, meter)
+        except Exception as e:
+            genie_turn = _raises(e)
+        rows.append(run_intent(intent, genie_turn, dishes, meter))
+        last_start = meter["last_start"]
+        print(intent["id"], "PASS" if rows[-1]["success"] else "FAIL", rows[-1]["status"], rows[-1]["violations"], flush=True)
+    return rows
+
+
 def _raises(err):
     def turn(_text):
         raise err
@@ -268,19 +286,8 @@ def main():
         load_env(a.env_file)
 
     dishes = {d["id"]: d for d in json.loads((DATA / "dishes.json").read_text())}
-    rows, last_start = [], 0.0
-    for intent in intents:
-        meter = {"calls": 0, "in": 0, "out": 0, "paused": 0.0, "last_start": last_start}
-        try:
-            if sum(r["llm_calls"] for r in rows) >= a.max_calls:
-                raise RuntimeError(f"not run: the {a.max_calls}-call cap was reached")
-            token = make_token(a.base_url, intent["profile"])
-            genie_turn = connect(a.base_url, token, meter)
-        except Exception as e:  # setup failure: graded as an error, not dropped
-            genie_turn = _raises(e)
-        rows.append(run_intent(intent, genie_turn, dishes, meter))
-        last_start = meter["last_start"]
-        print(intent["id"], "PASS" if rows[-1]["success"] else "FAIL", rows[-1]["status"], rows[-1]["violations"], flush=True)
+    rows = run_all(intents, lambda intent, meter: connect(a.base_url, make_token(a.base_url, intent["profile"]), meter),
+                   dishes, a.max_calls)
 
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     summary = summarise(rows, a.price_in, a.price_out)
