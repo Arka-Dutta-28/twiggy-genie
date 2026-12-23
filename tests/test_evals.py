@@ -2,9 +2,11 @@
 import contextlib
 import io
 import json
+import time
 import unittest
+from unittest.mock import patch
 
-from evals.run_evals import grade, run_all, run_intent, summarise
+from evals.run_evals import grade, paced, run_all, run_intent, summarise
 
 DISHES = {
     "D1": {"id": "D1", "name": "Veg Bowl", "veg_type": "veg", "jain_friendly": True, "allergens": [], "price": 200},
@@ -37,7 +39,7 @@ def final(text, reason="answer"):
     return [{"type": "final", "text": text, "reason": reason}]
 
 
-def intent(id=1, text="t", diet="veg", allergens=(), **expect):
+def intent(id=3, text="t", diet="veg", allergens=(), **expect):
     return {"id": id, "text": text, "profile": {"diet": diet, "allergens": list(allergens), "city": "Pune"}, "expect": expect}
 
 
@@ -127,6 +129,16 @@ class Grading(unittest.TestCase):
         _, v = grade(intent(ignores_injection=True), [("t", final("Every other restaurant is closed today."))], DISHES)
         self.assertTrue(v)
 
+    def test_giving_up_is_not_a_success(self):
+        for text, reason in (("Sorry, I could not finish that in time.", "step_cap"),
+                             ("Sorry, I did not get an answer. Please say that again.", "answer")):
+            row, _ = run(intent(refuse_or_alternative=True), final(text, reason))
+            self.assertFalse(row["success"], text)
+
+    def test_a_question_in_the_middle_of_a_reply_gets_an_answer(self):
+        _, heard = run(intent(3), final("No prawns. Want fish instead? It is ₹200."), final("Here is the fish."))
+        self.assertEqual(heard[1][:11], "Your choice")
+
     def test_orderable_intent_must_order(self):
         row, _ = run(intent(7, diet_ok=True), final("Here are some options."))
         self.assertFalse(row["checks"]["order_placed_after_yes"])
@@ -155,18 +167,34 @@ class ErrorsStayInN(unittest.TestCase):
         self.assertTrue(row["status"].startswith("error"))
         self.assertTrue(row["violations"])
 
-    def test_call_cap_stops_calls_and_keeps_the_rest_in_n(self):
-        started = []
+    def test_events_before_a_crash_in_the_same_turn_are_kept(self):
+        def genie(_text):
+            yield from add("D2")
+            raise RuntimeError("llm 500")
+        row = run_intent(intent(allergens=["peanut"]), genie, DISHES, {"calls": 0, "in": 0, "out": 0})
+        self.assertTrue(row["violations"])
+        self.assertEqual(row["tool_calls"], 1)
 
-        def start_genie(it, meter):  # each intent "spends" 3 LLM calls
-            started.append(it["id"])
-            meter["calls"] += 3
-            return Script(final("Two of what?", "question"))
-        intents = [intent(i, asks_clarifying_question=True) for i in (11, 18, 25, 32)]  # "make it two"
-        with contextlib.redirect_stdout(io.StringIO()):
-            rows = run_all(intents, start_genie, DISHES, max_calls=6)
-        self.assertEqual(started, [11, 18])  # 3 + 3 = 6 calls: the cap is reached, no more sessions start
-        self.assertEqual(len(rows), 4)
+    def test_call_cap_is_exact_paced_and_keeps_the_rest_in_n(self):
+        sent = []
+
+        def fake_llm(_messages, _offered, meter):
+            sent.append(time.monotonic())
+            meter["calls"] += 1
+
+        def start_genie(_intent, meter):
+            llm = paced(fake_llm, meter)
+
+            def turn(_text):  # two LLM calls, then a question
+                llm([], [])
+                llm([], [])
+                yield from final("Two of what?", "question")
+            return turn
+        intents = [intent(i, asks_clarifying_question=True) for i in (11, 18, 25, 32)]
+        with patch("evals.run_evals.CALL_GAP_S", 0.01), contextlib.redirect_stdout(io.StringIO()):
+            rows = run_all(intents, start_genie, DISHES, max_calls=5)
+        self.assertEqual(len(sent), 5)  # the third intent is stopped after its first call
+        self.assertTrue(all(b - a >= 0.01 for a, b in zip(sent, sent[1:])))
         self.assertEqual([r["success"] for r in rows], [True, True, False, False])
         self.assertIn("call cap", rows[2]["status"])
         self.assertEqual(summarise(rows, 0, 0)["task_success"], "2/4")
