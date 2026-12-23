@@ -4,8 +4,12 @@ import json
 import os
 import unittest
 
-from mcp_client import Rejected
-from test_contract import LiveTest, Orders, profile
+if __package__:
+    from .mcp_client import Rejected
+    from .test_contract import LiveTest, Orders, profile
+else:
+    from mcp_client import Rejected
+    from test_contract import LiveTest, Orders, profile
 
 
 # Each case has its own freshly issued token. Catalogue IDs are bound separately.

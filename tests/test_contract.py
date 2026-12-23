@@ -8,8 +8,12 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
-from mcp_client import MCPClient, Rejected, fresh_token
 from jsonschema.validators import validator_for
+
+if __package__:
+    from .mcp_client import MCPClient, Rejected, fresh_token
+else:
+    from mcp_client import MCPClient, Rejected, fresh_token
 
 
 TOOLS = {
@@ -195,6 +199,38 @@ class OrderingTests(LiveTest):
         self.reject_unchanged(order, confirmation=confirmation)
         current = order.confirmation(order.preview())
         self.assertTrue(order.order_id(order.place(confirmation=current)))
+
+    def test_cart_quantity_is_new_total_and_zero_removes(self):
+        order = self.filled_cart()
+        for quantity in (2, 2, 1):
+            with self.subTest(quantity=quantity):
+                order.add(self.safe, quantity=quantity)
+                lines = order.lines()
+                self.assertEqual(len(lines), 1)
+                self.assertEqual(order.field(lines[0], 'line_quantity'), quantity)
+        order.add(self.safe, quantity=0)
+        self.assertEqual(order.lines(), [])
+
+    def test_removal_invalidates_confirmation(self):
+        order = self.filled_cart()
+        confirmation = order.confirmation(order.preview())
+        order.add(self.safe, quantity=0)
+        self.assertEqual(order.lines(), [])
+        self.reject_unchanged(order, confirmation=confirmation)
+
+    def test_large_order_requires_explicit_additional_confirmation(self):
+        order = self.order()
+        large = self.fixture['large_order']
+        order.add(large['dish'], quantity=large['quantity'])
+        preview = order.preview()
+        self.assertGreater(order.field(preview, 'preview_total'), 2000)
+        self.assertIs(order.field(preview, 'budget_reask'), True)
+        confirmation = order.confirmation(preview)
+        self.assertEqual(order.keys['budget_ack'], 'confirm_large_order')
+        self.reject_unchanged(order, confirmation=confirmation)
+        self.reject_unchanged(order, confirmation=confirmation, budget_ack=False)
+        placed = order.place(confirmation=confirmation, budget_ack=True)
+        self.assertTrue(order.order_id(placed))
 
     def test_confirmation_is_single_use_even_with_same_cart(self):
         order = self.filled_cart()

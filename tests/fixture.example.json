@@ -7,10 +7,11 @@
     "confirmation": "confirmationId",
     "order": "orderId",
     "max_price": "maxPrice",
-    "budget_ack": "budgetConfirmed"
+    "budget_ack": "confirm_large_order"
   },
   "output_paths": {
     "cart_lines": "items",
+    "line_quantity": "quantity",
     "confirmation": "confirmationId",
     "order_id": "orderId",
     "placed_status": "status",
@@ -25,6 +26,7 @@
   "safe_restaurant": "REPLACE_WITH_OPEN_RESTAURANT_ID",
   "safe_dish": "REPLACE_WITH_OPEN_SAFE_DISH_ID",
   "closed_dish": "REPLACE_WITH_CLOSED_OTHERWISE_SAFE_DISH_ID",
+  "large_order": {"dish": "REPLACE_WITH_OPEN_SAFE_DISH_ID", "quantity": 10},
   "confirmation_ttl_seconds": 300,
   "lifecycle_timeout_seconds": 300,
   "lifecycle_poll_seconds": 0.5
