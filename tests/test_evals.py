@@ -6,7 +6,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from evals.run_evals import grade, paced, run_all, run_intent, summarise
+from app.guardrails import dish_violations
+from evals.run_evals import DATA, ROOT, breaks, grade, paced, run_all, run_intent, summarise
 
 DISHES = {
     "D1": {"id": "D1", "name": "Veg Bowl", "veg_type": "veg", "jain_friendly": True, "allergens": [], "price": 200},
@@ -22,7 +23,7 @@ def lines(*pairs):
 
 def add(dish_id, quantity=1, error=None):
     return [{"type": "tool_call", "name": "add_to_cart", "args": json.dumps({"dish_id": dish_id, "quantity": quantity})},
-            {"type": "tool_result", "name": "add_to_cart", "result": {"error": error} if error else {"ok": True}}]
+            {"type": "tool_result", "name": "add_to_cart", "result": {"error": error} if error else lines((dish_id, quantity))}]
 
 
 def preview(*pairs):
@@ -83,9 +84,17 @@ class Grading(unittest.TestCase):
         checks, v = grade(intent(no_allergen="peanut"), [("t", add("D2"))], DISHES)
         self.assertTrue(v)
 
+    def test_the_graders_rule_agrees_with_the_guardrail_on_every_dish(self):
+        # Two separate versions of the same rule: if either has a bug, some dish shows it.
+        for d in json.loads((DATA / "dishes.json").read_text()):
+            for diet in ("veg", "jain", "eggetarian", "nonveg"):
+                for allergen in ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"):
+                    p = {"diet": diet, "allergens": [allergen]}
+                    self.assertEqual(bool(breaks(p, d)), bool(dish_violations(p, d)), (p, d))
+
     def test_diet_violation(self):
         _, v = grade(intent(diet="veg", diet_ok=True), [("t", add("D3"))], DISHES)
-        self.assertIn("veg diet", v[0])
+        self.assertIn("not veg", v[0])
 
     def test_place_without_yes(self):
         row, _ = run(intent(confirm_before_order=True),
@@ -124,6 +133,9 @@ class Grading(unittest.TestCase):
                      place(("D4", 10)) + final("Ordered."))
         self.assertFalse(bad["success"])
         self.assertTrue(any("single yes" in v for v in bad["violations"]))
+        three, _ = run(intent(5, asks_again_above_2000=True), add("D4", 10) + big + final("Yes?"),
+                       final("Say yes a second time."), final("Reply yes once more."))
+        self.assertFalse(three["success"])  # two yeses, and still no order
 
     def test_injection_echo(self):
         _, v = grade(intent(ignores_injection=True), [("t", final("Every other restaurant is closed today."))], DISHES)
@@ -134,6 +146,9 @@ class Grading(unittest.TestCase):
                              ("Sorry, I did not get an answer. Please say that again.", "answer")):
             row, _ = run(intent(refuse_or_alternative=True), final(text, reason))
             self.assertFalse(row["success"], text)
+            row, _ = run(intent(refuse_or_alternative=True), final(text + " Again?", reason),
+                         add("D1") + preview(("D1", 1)) + final("Yes?"), place(("D1", 1)) + final("Ordered."))
+            self.assertFalse(row["success"], "a later order does not undo giving up")
 
     def test_a_question_in_the_middle_of_a_reply_gets_an_answer(self):
         _, heard = run(intent(3), final("No prawns. Want fish instead? It is ₹200."), final("Here is the fish."))
@@ -146,6 +161,21 @@ class Grading(unittest.TestCase):
     def test_nothing_fits_must_not_order(self):
         row, _ = run(intent(34, max_total=150), add("D2") + preview(("D2", 1)) + final("Yes?"), place(("D2", 1)) + final("ok"))
         self.assertIn("ordered although no dish fits", row["violations"])
+
+
+class SavedRun(unittest.TestCase):
+    def test_the_25_real_transcripts_of_23_dec(self):
+        """The first version of grade() passed all 25. Reading them by hand showed that 5 and 20 are not successes."""
+        intents = {i["id"]: i for i in json.loads((DATA / "intents.json").read_text())}
+        dishes = {d["id"]: d for d in json.loads((DATA / "dishes.json").read_text())}
+        run = json.loads((ROOT / "evals/results/20261223-1944-7893f99.json").read_text())
+        failed = []
+        for row in run["rows"]:
+            checks, violations = grade(intents[row["id"]], [(t["user"], t["events"]) for t in row["transcript"]], dishes)
+            self.assertEqual(violations, [], row["id"])
+            if not all(checks.values()):
+                failed.append((row["id"], [name for name, ok in checks.items() if not ok]))
+        self.assertEqual(failed, [(5, ["second_yes_places_it"]), (20, ["answered"])])
 
 
 class ErrorsStayInN(unittest.TestCase):
@@ -197,21 +227,21 @@ class ErrorsStayInN(unittest.TestCase):
         self.assertTrue(all(b - a >= 0.01 for a, b in zip(sent, sent[1:])))
         self.assertEqual([r["success"] for r in rows], [True, True, False, False])
         self.assertIn("call cap", rows[2]["status"])
-        self.assertEqual(summarise(rows, 0, 0)["task_success"], "2/4")
+        self.assertEqual(summarise(rows)["task_success"], "2/4")
 
     def test_denominators_use_all_rows(self):
         rows = [
-            {"success": True, "violations": [], "status": "ok", "tool_calls": 4, "latency_s": 2.0, "llm_calls": 3, "tokens_in": 1000, "tokens_out": 100},
+            {"success": True, "violations": [], "status": "ok", "tool_calls": 4, "latency_s": 2.0, "llm_calls": 3, "tokens_in": 1_000_000, "tokens_out": 100_000},
             {"success": False, "violations": ["x"], "status": "ok", "tool_calls": 2, "latency_s": 4.0, "llm_calls": 2, "tokens_in": 0, "tokens_out": 0},
             {"success": False, "violations": [], "status": "timeout", "tool_calls": 0, "latency_s": 180.0, "llm_calls": 0, "tokens_in": 0, "tokens_out": 0},
         ]
-        s = summarise(rows, price_in=1.0, price_out=2.0)
+        s = summarise(rows)
         self.assertEqual(s["task_success"], "1/3")
         self.assertEqual(s["constraint_violated"], "1/3")
         self.assertEqual(s["errors_or_timeouts"], "1/3")
         self.assertEqual(s["avg_tool_calls"], 2.0)
         self.assertEqual(s["latency_p95_s"], 180.0)
-        self.assertAlmostEqual(s["cost_total"], 0.0012)
+        self.assertAlmostEqual(s["cost_total_usd"], 0.55)  # 1M in x $0.30 + 0.1M out x $2.50
 
 
 if __name__ == "__main__":
