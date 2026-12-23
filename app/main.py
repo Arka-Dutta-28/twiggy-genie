@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app import auth, commerce
 from app.mcp_server import mcp, mcp_app
+from genie.web import router as genie_router
 
 
 @asynccontextmanager
@@ -166,6 +167,8 @@ def track(order_id: str, user: User):
 def cancel(order_id: str, user: User):
     return commerce.cancel_order(user, order_id)
 
+
+app.include_router(genie_router)  # Genie's page at / and its chat API
 
 # Last, so every route above matches first; mcp_app serves /mcp.
 app.mount("/", mcp_app)

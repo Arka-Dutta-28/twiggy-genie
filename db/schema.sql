@@ -87,8 +87,7 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS orders_user ON orders (user_id);
 
--- Genie's chat, one per user, so any copy of the app can carry on the conversation. state holds the
--- messages and the pending preview (genie/web.py). The cart itself stays in cart_items.
+-- Genie's chat, one per user: the messages and the pending preview (genie/web.py). The cart stays in cart_items.
 CREATE TABLE IF NOT EXISTS genie_sessions (
     user_id    bigint PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     state      json NOT NULL,  -- json, not jsonb: we never query inside it, and jsonb rejects NUL characters

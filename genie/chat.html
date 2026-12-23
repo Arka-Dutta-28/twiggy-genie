@@ -4,383 +4,240 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Twiggy Genie</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 5h26v16H14l-7 7v-7H3z' fill='%23f5bd3d'/></svg>">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Mukta:wght@400;600&display=swap">
 <style>
-/* A steel counter, a turmeric voice for the user, and the cart as a kitchen order ticket. */
-:root {
-  --steel: #e3e9ea; --edge: #b9c6c9; --ink: #14262a; --soft: #465b60;
-  --leaf: #1c6b47; --turmeric: #f5bd3d; --chilli: #a8232a; --paper: #fff;
-  --display: "Baloo 2", Mukta, system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
-}
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-body { background: var(--steel); color: var(--ink); font: 1.0625rem/1.5 Mukta, "Noto Sans", system-ui, sans-serif; }
-h1, h2, .brand { font-family: var(--display); line-height: 1.15; }
-button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
-:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
-.main { background: var(--leaf); color: #fff; border: 0; border-radius: .6rem; padding: .6rem 1.2rem; font-weight: 600; }
-.main:disabled { opacity: .55; cursor: default; }
-.quiet { background: none; border: 0; padding: .25rem 0; text-decoration: underline; text-underline-offset: .2em; }
-.error { color: var(--chilli); font-weight: 600; }
+body { background: #e3e9ea; color: #14262a; font: 1.05rem/1.5 system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; padding: .5rem .75rem; border: 1px solid #465b60; border-radius: .5rem; background: #fff; }
+button { cursor: pointer; background: #1c6b47; color: #fff; }
+button:disabled { opacity: .55; }
+button.link { background: none; color: inherit; border: 0; padding: 0; text-align: left; text-decoration: underline; }
+.error { color: #a8232a; font-weight: 600; }
 
 /* log in, sign up, profile */
-#door { min-height: 100dvh; max-width: 66rem; margin: auto; padding: 2rem 1.25rem; display: grid; gap: 2.5rem; align-items: center; }
-#door h1 { background: var(--turmeric); border-radius: 1.75rem 1.75rem 1.75rem .3rem; padding: 1.6rem 1.8rem; font-size: clamp(1.8rem, 5vw, 3.1rem); text-wrap: balance; }
-#door h1 + p { margin-top: 1.25rem; max-width: 32rem; font-size: 1.2rem; }
-#who { background: var(--paper); border-radius: 1rem; padding: 1.5rem; display: grid; gap: .9rem; }
-#who label, #who legend { font-weight: 600; }
-#who input:not([type=checkbox]), #who select { display: block; width: 100%; margin-top: .2rem; padding: .5rem .7rem; font-weight: 400; background: #fff; border: 1px solid var(--soft); border-radius: .5rem; }
-#who fieldset, #who legend { border: 0; padding: 0; }
-#who fieldset label { display: inline-block; margin: .2rem 1rem 0 0; font-weight: 400; }
-#who input[type=checkbox] { accent-color: var(--leaf); }
+#door { max-width: 28rem; margin: auto; padding: 2rem 1.25rem; }
+#door, fieldset { display: grid; gap: .9rem; }
+fieldset { border: 0; padding: 0; }
+label > input:not([type=checkbox]), select { display: block; width: 100%; }
+#prefs p label { display: inline-block; margin-right: .8rem; }  /* a tick box never wraps away from its word */
 
-/* chat */
-#chat { height: 100dvh; max-width: 76rem; margin: auto; padding: 0 1.25rem; display: grid; column-gap: 2.5rem;
-  grid-template: "head" auto "cart" auto "log" minmax(0, 1fr) "form" auto / minmax(0, 1fr); }
-header { grid-area: head; display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: baseline; padding: .8rem 0; }
-.brand { font-size: 1.5rem; font-weight: 700; margin-right: auto; }
-#profile { order: 1; width: 100%; text-align: left; }
-#log { grid-area: log; overflow-y: auto; scrollbar-color: var(--edge) transparent; padding: .75rem .25rem 1.5rem; display: flex; flex-direction: column; gap: .7rem; }
-#log > * { max-width: 40rem; }
-#log[aria-busy=true]::after { content: "Genie is working"; color: var(--soft); animation: wait .8s infinite alternate; }
-@keyframes wait { to { opacity: .35; } }
-.user, .assistant { white-space: pre-wrap; overflow-wrap: anywhere; }
-.user { align-self: flex-end; background: var(--turmeric); border-radius: 1.1rem 1.1rem .25rem 1.1rem; padding: .5rem 1rem; }
-.step { font-size: .95rem; color: var(--soft); }
-.step summary { cursor: pointer; overflow-wrap: anywhere; }
-.step code { font: .88em var(--mono); color: var(--ink); }
-.step b { color: var(--leaf); font-weight: 600; margin-left: .5em; }
-.step.refused b { color: var(--chilli); }
-.step pre { margin-top: .4rem; padding: .75rem; max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper); color: var(--ink); border-radius: .5rem; font: .8rem/1.45 var(--mono); }
-#start { margin: auto 0; display: grid; gap: .6rem; justify-items: start; }
-#start h2 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
-#start button { background: none; border: 1.5px solid var(--ink); border-radius: 1.1rem 1.1rem .25rem 1.1rem; padding: .4rem 1rem; text-align: left; }
-#start button:hover { background: var(--turmeric); }
-#say { grid-area: form; display: flex; gap: .6rem; padding: .75rem 0 1.25rem; }
-#text { flex: 1; min-width: 0; padding: .65rem 1rem; background: var(--paper); border: 1px solid var(--soft); border-radius: .6rem; }
-
-/* the ticket: thermal paper with a torn edge above and below */
-#cart { grid-area: cart; align-self: start; }
-.shadow { filter: drop-shadow(0 2px 5px rgb(20 38 42 / .22)); }  /* on a parent: the mask below would cut it off */
-.ticket { --z: .45rem; background: var(--paper); padding: 1.5rem 1.25rem; font: .92rem/1.45 var(--mono); max-height: 60dvh; overflow-y: auto;
-  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--z)) 51% repeat-x,
-        conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) 51% repeat-x; }
-#cart summary { cursor: pointer; font: 700 1.25rem var(--display); background: var(--paper); padding: .35rem 1.25rem; border-radius: .6rem; }
-#cart[open] summary { background: none; padding-left: 0; }
-#lines { list-style: none; padding: .6rem 0; margin: .6rem 0; border-block: 1px dashed var(--soft); display: grid; gap: .4rem; }
-#lines li, #total { display: grid; grid-template-columns: 2.2ch 1fr auto; gap: .8ch; }
-#lines li.changed { animation: mark 2s ease-out; }
-@keyframes mark { from, 40% { background: var(--turmeric); } }
-#total { font-weight: 700; grid-template-columns: 1fr auto; }
-#wait { margin-top: .8rem; padding: .5rem .7rem; background: var(--turmeric); }
-
-@media (min-width: 54rem) {
-  #door { grid-template-columns: 1.15fr 1fr; gap: 4rem; }
-  #chat { grid-template: "head head" auto "log cart" minmax(0, 1fr) "form cart" auto / minmax(0, 1fr) 21rem; }
-  #profile { order: 0; width: auto; }
-  .ticket { max-height: 76dvh; }
+/* the chat, with the cart as an order ticket beside it (above it on a phone) */
+#chat { height: 100dvh; max-width: 72rem; margin: auto; padding: 1rem; display: grid; gap: 1rem;
+  grid: "head" auto "cart" auto "log" minmax(0, 1fr) "form" auto / minmax(0, 1fr); }
+header { grid-area: head; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; }
+#cart { grid-area: cart; align-self: start; max-height: 30dvh; overflow: auto; padding: 1rem; background: #fff; border-block: 2px dashed #465b60; font: .9rem/1.5 ui-monospace, monospace; }
+#wait { background: #f5bd3d; padding: .5rem; }
+#log { grid-area: log; overflow: auto; }
+#log > * { max-width: 40rem; margin-bottom: .7rem; overflow-wrap: anywhere; }
+#log > p { white-space: pre-wrap; }
+#log > .user { width: fit-content; margin-left: auto; padding: .5rem 1rem; background: #f5bd3d; border-radius: 1rem 1rem .25rem 1rem; }
+#log[aria-busy=true]::after { content: "Genie is working"; color: #465b60; }
+summary { cursor: pointer; font: .85rem/1.6 ui-monospace, monospace; }
+pre { padding: .75rem; max-height: 18rem; overflow: auto; background: #fff; font-size: .8rem; }
+#say { grid-area: form; display: flex; gap: .6rem; }
+#text { flex: 1; min-width: 0; }
+@media (min-width: 50rem) {
+  #chat { grid: "head head" auto "log cart" minmax(0, 1fr) "form cart" auto / minmax(0, 1fr) 21rem; }
+  #cart { max-height: 80dvh; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
 <body>
 
-<main id="door" hidden>
-  <div>
-    <h1>Something spicy under ₹300, here in 30 minutes. No peanuts.</h1>
-    <p>Say it like that. Genie finds the dish, keeps to your diet and allergens, and orders only after you say yes.</p>
-  </div>
-  <!-- One form for log in, sign up and profile. data-for says which of them shows a field. -->
-  <form id="who">
-    <h2 id="who-title"></h2>
-    <label data-for="signup profile">Name <input name="name" autocomplete="name" maxlength="100"></label>
-    <label data-for="login signup">Email <input name="email" type="email" autocomplete="email" required></label>
-    <label data-for="login signup">Password <input name="password" type="password" minlength="8" required></label>
-    <label data-for="signup profile">Delivery address (empty means the city centre) <input name="address" autocomplete="street-address" maxlength="300"></label>
-    <label data-for="signup profile">City <select name="city"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select></label>
-    <label data-for="signup profile">Diet <select name="diet"><option value="veg">Vegetarian<option value="jain">Jain<option value="eggetarian">Eggetarian<option value="nonveg">Non-vegetarian</select></label>
-    <fieldset data-for="signup profile"><legend>Allergens to keep out</legend>
-      <label><input type="checkbox" name="allergens" value="dairy"> Dairy</label>
-      <label><input type="checkbox" name="allergens" value="egg"> Egg</label>
-      <label><input type="checkbox" name="allergens" value="gluten"> Gluten</label>
-      <label><input type="checkbox" name="allergens" value="peanut"> Peanut</label>
-      <label><input type="checkbox" name="allergens" value="shellfish"> Shellfish</label>
-      <label><input type="checkbox" name="allergens" value="soy"> Soy</label>
-      <label><input type="checkbox" name="allergens" value="tree_nut"> Tree nuts</label>
-    </fieldset>
-    <label data-for="signup profile">Usual budget in ₹ (optional) <input name="budget" type="number" min="1" step="1"></label>
-    <p class="error" id="who-error" role="alert"></p>
-    <button class="main" id="who-go"></button>
-    <button class="quiet" id="who-switch" type="button"></button>
-  </form>
-</main>
+<form id="door" hidden>
+  <h1>Twiggy Genie</h1>
+  <p>Order food by chat. Genie keeps to your diet and allergens, and orders only after you say yes.</p>
+  <h2 id="door-title"></h2>
+  <fieldset id="account">
+    <label>Email <input name="email" type="email" autocomplete="email" required></label>
+    <label>Password (at least 8 characters) <input name="password" type="password" minlength="8" required></label>
+  </fieldset>
+  <fieldset id="prefs">
+    <label>Name <input name="name" autocomplete="name"></label>
+    <label>Delivery address <input name="address" autocomplete="street-address" required></label>
+    <label>City <select name="city"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select></label>
+    <label>Diet <select name="diet"><option value="veg">Vegetarian<option value="jain">Jain<option value="eggetarian">Eggetarian<option value="nonveg">Non-vegetarian</select></label>
+    <p>Allergens to keep out:
+      <label><input type="checkbox" name="allergens" value="dairy"> dairy</label>
+      <label><input type="checkbox" name="allergens" value="egg"> egg</label>
+      <label><input type="checkbox" name="allergens" value="gluten"> gluten</label>
+      <label><input type="checkbox" name="allergens" value="peanut"> peanut</label>
+      <label><input type="checkbox" name="allergens" value="shellfish"> shellfish</label>
+      <label><input type="checkbox" name="allergens" value="soy"> soy</label>
+      <label><input type="checkbox" name="allergens" value="tree_nut"> tree nuts</label>
+    </p>
+    <label>Usual budget in ₹ (optional) <input name="budget" type="number" min="1"></label>
+  </fieldset>
+  <p class="error" id="door-error" role="alert"></p>
+  <button id="go"></button>
+  <button class="link" id="switch" type="button"></button>
+</form>
 
 <main id="chat" hidden>
   <header>
-    <span class="brand">Twiggy Genie</span>
-    <button class="quiet" id="profile" title="Edit profile"></button>
-    <button class="quiet" id="new-chat">New chat</button>
-    <button class="quiet" id="log-out">Log out</button>
+    <h1>Twiggy Genie</h1>
+    <button class="link" id="profile" title="Edit your profile"></button>
+    <button class="link" id="log-out">Log out</button>
   </header>
+  <section id="cart" aria-label="Your cart">
+    <h2>Cart</h2>
+    <ul id="lines"></ul>
+    <p id="total"></p>
+    <p id="wait" role="status" hidden>Waiting for your yes. Nothing is ordered yet.</p>
+  </section>
   <div id="log" role="log" aria-label="Chat with Genie" tabindex="0"></div>
-  <details id="cart" open>
-    <summary id="cart-title">Cart</summary>
-    <div class="shadow"><div class="ticket">
-      <p id="from"></p>
-      <ul id="lines"></ul>
-      <p id="total"><span>Total</span><span id="sum"></span></p>
-      <p id="eta"></p>
-      <p id="wait" role="status">Waiting for your yes. Nothing is ordered yet.</p>
-    </div></div>
-  </details>
   <form id="say">
-    <input id="text" aria-label="Message to Genie" placeholder="A dish, a mood or a budget" maxlength="1000" autocomplete="off" required>
-    <button class="main" id="send">Send</button>
+    <input id="text" aria-label="Message to Genie" placeholder="Something spicy under ₹300, here in 30 minutes" maxlength="1000" autocomplete="off" required>
+    <button id="send">Send</button>
   </form>
 </main>
-
-<template id="start-here">
-  <div id="start">
-    <h2>What do you want to eat?</h2>
-    <button>Something spicy under ₹300, here in 30 minutes</button>
-    <button>A masala dosa from the best rated place</button>
-    <button>Something nice</button>
-  </div>
-</template>
 
 <script>
 const $ = id => document.getElementById(id);
 const rupees = n => "₹" + n.toLocaleString("en-IN");
-const log = $("log"), who = $("who");
-let token = localStorage.getItem("twiggy_token"), me = null, shown = null;
+const door = $("door"), log = $("log");
+let token = localStorage.getItem("twiggy_token"), me, mode, fresh = true;
 
-// Every text goes in through textContent, never innerHTML: menu text and LLM text are data here too.
-function make(tag, cls, text) {
+// Text always goes in as text, never as HTML, so a dish name or an LLM reply cannot inject a tag.
+function add(parent, tag, text = "", cls = "") {
   const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (text != null) el.textContent = text;
+  el.textContent = text;
+  el.className = cls;
+  parent.append(el);
   return el;
 }
 
 async function api(method, path, body) {
-  const headers = {"Content-Type": "application/json"};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const r = await fetch(path, {method, headers, body: body && JSON.stringify(body)});
+  const r = await fetch(path, {method, body: body && JSON.stringify(body),
+    headers: {"Content-Type": "application/json", Authorization: `Bearer ${token}`}});
   if (r.ok) return r;
-  const detail = (await r.json().catch(() => ({}))).detail;
-  if (r.status === 401 && token) {
-    logOut();
-    $("who-error").textContent = "Your login has expired. Log in again.";
-  }
-  throw new Error(Array.isArray(detail) ? detail.map(d => `${d.loc.at(-1)}: ${d.msg}`).join(". ")
-                                        : detail || "The server did not answer. Try again in a minute.");
+  if (r.status === 401 && token) logOut();
+  const {detail} = await r.json().catch(() => ({}));  // a sentence, or a list from the input checks
+  throw new Error(detail?.[0]?.msg || detail || "The server did not answer. Try again in a minute.");
 }
 
-// ---------- log in, sign up, profile ----------
+// ---------- log in, sign up, profile: one form ----------
 
 const DOOR = {
-  login:   {title: "Log in", go: "Log in", other: "New here? Create an account", to: "signup", call: ["POST", "/api/auth/login"]},
-  signup:  {title: "Create an account", go: "Create account", other: "Have an account? Log in", to: "login", call: ["POST", "/api/auth/signup"]},
-  profile: {title: "Your profile", go: "Save changes", other: "Back to the chat", call: ["PUT", "/api/me"]},
+  login:   {title: "Log in", other: "New here? Create an account", call: ["POST", "/api/auth/login"]},
+  signup:  {title: "Create an account", other: "Have an account? Log in", call: ["POST", "/api/auth/signup"]},
+  profile: {title: "Save your profile", other: "Back to the chat", call: ["PUT", "/api/me"]},
 };
-let mode;
-const centre = city => `${city} city centre`;  // the server's own words for an empty address
 
 function openDoor(m) {
   mode = m;
-  $("who-title").textContent = DOOR[m].title;
-  $("who-go").textContent = DOOR[m].go;
-  $("who-switch").textContent = DOOR[m].other;
-  $("who-error").textContent = "";
-  for (const el of who.querySelectorAll("[data-for]")) {
-    el.hidden = !el.dataset.for.split(" ").includes(m);
-    for (const input of el.querySelectorAll("input, select")) input.disabled = el.hidden;  // not sent, not required
-  }
-  who.elements.password.autocomplete = m === "signup" ? "new-password" : "current-password";
+  $("door-title").textContent = $("go").textContent = DOOR[m].title;
+  $("switch").textContent = DOOR[m].other;
+  $("door-error").textContent = "";
+  $("account").hidden = $("account").disabled = m === "profile";  // a disabled fieldset is not sent
+  $("prefs").hidden = $("prefs").disabled = m === "login";
   $("chat").hidden = true;
-  $("door").hidden = false;
+  door.hidden = false;
 }
 
-who.onsubmit = async e => {
+door.onsubmit = async e => {
   e.preventDefault();
-  const form = new FormData(who), body = Object.fromEntries(form);
-  body.budget = body.budget ? Number(body.budget) : null;
-  if (body.city) body.address ||= centre(body.city);  // or an edited profile would keep its old address
-  // Keep an allergen that has no checkbox here (set through the API), so saving never drops it.
-  const boxes = [...who.elements.allergens].map(b => b.value);
-  body.allergens = [...form.getAll("allergens"), ...(mode === "profile" ? me.allergens.filter(a => !boxes.includes(a)) : [])];
-  $("who-go").disabled = true;
+  const form = new FormData(door);
+  const body = {...Object.fromEntries(form), allergens: form.getAll("allergens"), budget: Number(form.get("budget")) || null};
   try {
     const answer = await (await api(...DOOR[mode].call, body)).json();
     if (answer.token) localStorage.setItem("twiggy_token", token = answer.token);
-    who.reset();
     await openChat();
   } catch (err) {
-    $("who-error").textContent = err.message;
+    $("door-error").textContent = err.message;
   }
-  $("who-go").disabled = false;
 };
 
-$("who-switch").onclick = () => mode === "profile" ? openChat() : openDoor(DOOR[mode].to);
+$("switch").onclick = () => mode === "profile" ? openChat() : openDoor(mode === "login" ? "signup" : "login");
 
 $("profile").onclick = () => {
   openDoor("profile");
-  for (const k of ["name", "address", "city", "diet", "budget"]) who.elements[k].value = me[k] ?? "";
-  if (me.address === centre(me.city)) who.elements.address.value = "";
-  for (const box of who.elements.allergens) box.checked = me.allergens.includes(box.value);
+  for (const el of $("prefs").elements)
+    if (el.type === "checkbox") el.checked = me.allergens.includes(el.value);
+    else el.value = me[el.name] ?? "";
 };
 
 function logOut() {
   localStorage.removeItem("twiggy_token");
-  token = null;
-  openDoor("login");
+  location.reload();
 }
 $("log-out").onclick = logOut;
 
 // ---------- the chat ----------
 
 async function openChat() {
-  const [profile, chat, cart] = await Promise.all(["/api/me", "/api/genie/session", "/api/cart"]
-    .map(path => api("GET", path).then(r => r.json())));
-  me = profile;
-  const diet = who.querySelector(`option[value=${me.diet}]`).textContent;
-  $("profile").textContent = [diet, ...me.allergens.map(a => "no " + a.replace("_", " ")), me.city].join(", ");
-  log.replaceChildren();
-  chat.messages.forEach(m => say(m.role, m.text));
-  if (!chat.messages.length) log.append($("start-here").content.cloneNode(true));
-  shown = null;
-  drawCart(cart);
-  $("wait").hidden = !chat.awaiting_yes;
-  $("door").hidden = true;
+  me = await (await api("GET", "/api/me")).json();
+  drawCart(await (await api("GET", "/api/cart")).json());
+  $("profile").textContent = [me.diet, ...me.allergens.map(a => `no ${a}`), me.city].join(", ");
+  door.hidden = true;
   $("chat").hidden = false;
-  log.scrollTop = log.scrollHeight;
   $("text").focus();
 }
 
-function draw(change) {  // keep the newest line in view, unless the user scrolled up to read
-  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-  change();
-  if (atEnd) log.scrollTop = log.scrollHeight;
-}
-
-function say(role, text) {
-  const el = make("p", role, text);
-  draw(() => { $("start")?.remove(); log.append(el); });
-  return el;
-}
-
-async function send(text) {
-  if (log.ariaBusy === "true") return;
-  log.ariaBusy = "true";
-  $("send").disabled = true;
+$("say").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("text").value;
+  let reply, step, ended;
   $("text").value = "";
-  say("user", text);
-  let reply = null, step = null, ended = false;
+  $("send").disabled = log.ariaBusy = true;
+  add(log, "p", text, "user");
   try {
-    const r = await api("POST", "/api/genie/chat", {text});
+    const r = await api("POST", "/api/genie/chat", {text, new: fresh});
+    fresh = false;
+    $("wait").hidden = true;  // the server has the message; its last event says if a yes would still order
     for await (const ev of events(r.body)) {
       if (ev.type === "delta") {
-        reply ??= say("assistant", "");
-        draw(() => reply.textContent += ev.text);
+        reply ??= add(log, "p");
+        reply.textContent += ev.text;
       } else if (ev.type === "tool_call") {
         reply = null;
-        step = drawStep(ev);
+        step = add(log, "details");
+        add(step, "summary", `${ev.name} ${ev.args ?? ""} `);
       } else if (ev.type === "tool_result") {
-        step.finish(ev.result);
-      } else if (ev.type === "cart") {
-        drawCart(ev.cart);
-      } else if (ev.type === "final") {
-        ended = true;
-        if (reply && ev.reason === "answer") reply.textContent = ev.text;
-        else say("assistant", ev.text);
+        finishStep(step, ev);
+      } else {  // final, or error
         $("wait").hidden = !ev.awaiting_yes;
-      } else if (ev.type === "error") {
-        throw new Error(ev.text);
+        if (ev.type === "error") throw new Error(ev.text);
+        ended = true;
+        if (!reply || ev.reason !== "answer") add(log, "p", ev.text);
       }
+      log.scrollTop = log.scrollHeight;
     }
     if (!ended) throw new Error("The connection dropped. Check your cart, then send that again.");
   } catch (err) {
-    say("error", err.message);
+    add(log, "p", err.message, "error");
     $("text").value = text;
   }
-  log.ariaBusy = "false";
-  $("send").disabled = false;
-  $("text").focus();
-}
+  log.scrollTop = log.scrollHeight;
+  $("send").disabled = log.ariaBusy = false;
+};
 
 async function* events(body) {  // server-sent events: "data: {json}" and a blank line
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
+  for (let buffer = "";;) {
     const {value, done} = await reader.read();
     if (done) return;
-    buffer += value;
-    const parts = buffer.split("\n\n");
+    const parts = (buffer + value).split("\n\n");
     buffer = parts.pop();  // the last part may be incomplete
-    for (const part of parts) yield JSON.parse(part.slice("data: ".length));
+    for (const part of parts) if (part.startsWith("data: ")) yield JSON.parse(part.slice(6));
   }
 }
 
-$("say").onsubmit = e => { e.preventDefault(); const t = $("text").value.trim(); if (t) send(t); };
-log.onclick = e => { if (e.target.closest("#start button")) send(e.target.textContent); };
-$("new-chat").onclick = async () => {
-  if (log.ariaBusy === "true") return;
-  await api("DELETE", "/api/genie/session").then(openChat).catch(err => say("error", err.message));
-};
-
-// ---------- the tool trace: one line per call, opens to the exact input and output ----------
-
-function drawStep(ev) {
-  let args;
-  try { args = JSON.parse(ev.args || "{}"); } catch { args = {unreadable: ev.args}; }
-  const el = make("details", "step"), line = make("summary"), out = make("b", "", "running");
-  const given = Object.entries(args ?? {}).filter(([, v]) => v != null).map(([k, v]) => `${k}: ${v}`).join(", ");
-  line.append(make("code", "", ev.name), given ? ` ${given} ` : " ", out);
-  const full = make("pre", "", JSON.stringify(args, null, 1));
-  el.append(line, full);
-  draw(() => { $("start")?.remove(); log.append(el); });
-  return {finish(result) {
-    out.textContent = outcome(result);
-    el.classList.toggle("refused", "error" in result);
-    full.textContent += "\n\n" + JSON.stringify(result, null, 1);
-  }};
+function finishStep(step, {name, result: r}) {  // one line per call; it opens to the full result
+  const found = r.restaurants || r.dishes;
+  add(step.firstChild, "b", r.error ? r.reason || r.error : found ? `${found.length} found` : rupees(r.total), r.error && "error");
+  add(step, "pre", JSON.stringify(r, null, 1));
+  if (name === "place_order" && !r.error) drawCart({lines: []});
+  else if (r.lines && !r.order_id) drawCart(r);
 }
-
-function outcome(r) {
-  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  // "flagged" means the server cut an instruction that was hidden in a restaurant's description.
-  const cut = JSON.stringify(r).includes('"flagged":true') ? ", hidden instructions removed" : "";
-  if ("error" in r) return r.reason || r.error.replace(/^Error executing tool \w+: /, "");
-  if (r.restaurants) return count(r.restaurants.length, "restaurant", "restaurants") + cut;
-  if (r.dishes) return `${r.restaurant.name}, ${count(r.dishes.length, "dish", "dishes")}${cut}`;
-  if (r.status) return `order ${r.order_id}, ${r.status.toLowerCase().replaceAll("_", " ")}, ${rupees(r.total)}`;
-  if (r.lines) return r.lines.length ? `${rupees(r.total)}, ${r.eta_minutes} min` : "cart is empty";
-  return "done";
-}
-
-// ---------- the cart ticket ----------
 
 function drawCart(cart) {
-  const before = shown, any = cart.lines.length > 0;
-  shown = Object.fromEntries(cart.lines.map(l => [l.dish_id, l.quantity]));
-  $("cart-title").textContent = any ? `Cart, ${rupees(cart.total)}` : "Cart";
-  $("from").textContent = any ? cart.restaurant_name : "Nothing here yet. Dishes appear as Genie adds them.";
-  $("lines").replaceChildren(...cart.lines.map(l => {
-    const li = make("li", before && before[l.dish_id] !== l.quantity ? "changed" : "");
-    li.append(make("span", "", l.quantity), make("span", "", l.name), make("span", "", rupees(l.line_total)));
-    return li;
-  }));
-  $("sum").textContent = rupees(cart.total);
-  $("eta").textContent = `Arrives in about ${cart.eta_minutes} min`;
-  $("lines").hidden = $("total").hidden = $("eta").hidden = !any;
+  $("lines").replaceChildren();
+  for (const l of cart.lines) add($("lines"), "li", `${l.quantity} x ${l.name}, ${rupees(l.line_total)}`);
+  $("total").textContent = cart.lines.length ? `${cart.restaurant_name}: ${rupees(cart.total)}, about ${cart.eta_minutes} min` : "Nothing here yet.";
 }
 
-$("cart").open = matchMedia("(min-width: 54rem)").matches;  // on a phone the ticket starts folded
-if (token) openChat().catch(err => { if (token) { openDoor("login"); $("who-error").textContent = err.message; } });
+if (token) openChat().catch(err => { openDoor("login"); $("door-error").textContent = err.message; });
 else openDoor("login");
 </script>
 </body>

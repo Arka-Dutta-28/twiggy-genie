@@ -16,12 +16,10 @@ if "DATABASE_URL" not in os.environ:
 
 import uvicorn  # noqa: E402
 
-try:
-    from scripts.genie_dev import app  # noqa: E402
-except ModuleNotFoundError:  # gone once app/main.py includes the router
-    from app.main import app  # noqa: E402
+from app.main import app  # noqa: E402
 
 DOSA = "D0001"  # veg, no allergens, ₹343, at R001 in Bengaluru, which is open
+LEMON_RICE = "D0010"  # same place, contains peanut
 
 
 def setUpModule():
@@ -30,9 +28,9 @@ def setUpModule():
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     BASE = f"http://127.0.0.1:{port}"
-    for patch in (mock.patch("genie.web.PUBLIC_URL", BASE), mock.patch.dict(os.environ, {"GEMINI_API_KEY": "not-a-real-key"})):
-        patch.start()
-        unittest.addModuleCleanup(patch.stop)
+    patch = mock.patch("genie.web.PUBLIC_URL", BASE)
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
     server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="critical"))
     threading.Thread(target=server.run, daemon=True).start()
     while not server.started:
@@ -54,6 +52,7 @@ def use(name, **args):
 
 
 def place(messages):
+    """The LLM calls place_order with the last confirmation id it saw."""
     last = next(m for m in reversed(messages) if m["role"] == "tool" and "cnf_" in m["content"])
     return use("place_order", confirmation_id=json.loads(last["content"])["confirmation_id"])(messages)
 
@@ -81,27 +80,48 @@ class Chat(unittest.TestCase):
                 yield step(messages)
             else:
                 yield from (step[:3], step[3:], {"role": "assistant", "content": step})
-        return mock.patch("genie.web.make_llm", lambda stream: reply)
+        return mock.patch("genie.web.llm", reply)
 
-    def say(self, text, *steps):
-        with self.llm(*steps), http("POST", "/api/genie/chat", self.token, {"text": text}) as r:
+    def say(self, text, *steps, **body):
+        with self.llm(*steps), http("POST", "/api/genie/chat", self.token, {"text": text, **body}) as r:
             return [json.loads(line[6:]) for line in r if line.startswith(b"data: ")]
 
     def orders(self):
         return json.load(http("GET", "/api/orders", self.token))
 
+    def preview(self):
+        return self.say("a dosa", use("add_to_cart", dish_id=DOSA), use("preview_order"), "₹343. Reply yes.")
+
     def test_order_across_two_requests(self):
-        ev = self.say("a dosa", use("add_to_cart", dish_id=DOSA), use("preview_order"), "₹343. Reply yes.")
-        self.assertEqual([e["type"] for e in ev], ["tool_call", "tool_result", "cart", "tool_call", "tool_result", "cart",
-                                                   "delta", "delta", "final"])
-        self.assertEqual(ev[2]["cart"]["total"], 343)
+        ev = self.preview()
+        self.assertEqual([e["type"] for e in ev], ["tool_call", "tool_result", "tool_call", "tool_result", "delta", "delta", "final"])
+        self.assertEqual(ev[1]["result"]["total"], 343)  # the page draws the cart from this
         self.assertTrue(ev[-1]["awaiting_yes"])
-        chat = json.load(http("GET", "/api/genie/session", self.token))
-        self.assertEqual(chat, {"messages": [{"role": "user", "text": "a dosa"}, {"role": "assistant", "text": "₹343. Reply yes."}],
-                                "awaiting_yes": True})
+        self.assertEqual(self.orders(), [])
         ev = self.say("yes", place, "Ordered.")
         self.assertFalse(ev[-1]["awaiting_yes"])
         self.assertEqual([o["total"] for o in self.orders()], [343])
+
+    def test_allergen_is_refused_and_the_llm_reads_why(self):
+        ev = self.say("lemon rice", use("add_to_cart", dish_id=LEMON_RICE), "That has peanut.")
+        self.assertIn("contains peanut", ev[1]["result"]["error"])
+        self.assertIn("contains peanut", self.seen[-1][-1]["content"])
+        self.assertEqual(json.load(http("GET", "/api/cart", self.token))["lines"], [])
+
+    def test_when_the_llm_fails_a_yes_can_be_sent_again_but_a_no_is_never_forgotten(self):
+        self.preview()
+        with self.assertLogs("genie", "ERROR"):
+            self.assertTrue(self.say("yes", OSError("no network"))[-1]["awaiting_yes"])
+            self.assertFalse(self.say("no", OSError("no network"))[-1]["awaiting_yes"])
+        self.say("yes", place, "Sorry?")
+        self.assertEqual(self.orders(), [])
+
+    def test_a_page_load_starts_a_new_chat_and_keeps_the_cart(self):
+        self.preview()
+        ev = self.say("yes", "Yes to what?", new=True)
+        self.assertEqual([m["content"] for m in self.seen[-1][1:]], ["yes"])
+        self.assertFalse(ev[-1]["awaiting_yes"])
+        self.assertEqual(json.load(http("GET", "/api/cart", self.token))["total"], 343)
 
     def test_llm_never_gets_the_name_or_email(self):
         self.say("hi", "Hello.")
@@ -112,18 +132,13 @@ class Chat(unittest.TestCase):
 
     def test_chats_are_private_and_need_a_token(self):
         self.say("a dosa", "Sure.")
-        self.assertEqual(json.load(http("GET", "/api/genie/session", self.sign_up()))["messages"], [])
-        for method, path, body in (("POST", "/api/genie/chat", {"text": "x"}), ("GET", "/api/genie/session", None),
-                                   ("DELETE", "/api/genie/session", None)):
+        self.token = self.sign_up()
+        self.say("hello", "Hi.")
+        self.assertEqual([m["content"] for m in self.seen[-1][1:]], ["hello"])
+        for token in (None, "wrong"):
             with self.assertRaises(urllib.error.HTTPError) as e:
-                http(method, path, body=body)
+                http("POST", "/api/genie/chat", token, {"text": "x"})
             self.assertEqual(e.exception.code, 401)
-
-    def test_new_chat_forgets_the_talk_and_keeps_the_cart(self):
-        self.say("a dosa", use("add_to_cart", dish_id=DOSA), "Added.")
-        http("DELETE", "/api/genie/session", self.token)
-        self.assertEqual(json.load(http("GET", "/api/genie/session", self.token))["messages"], [])
-        self.assertEqual(json.load(http("GET", "/api/cart", self.token))["total"], 343)
 
     def test_closed_tab_leaves_a_chat_that_still_works(self):
         with self.llm(use("add_to_cart", dish_id=DOSA), "Added."):
@@ -136,7 +151,6 @@ class Chat(unittest.TestCase):
         calls = [c["id"] for m in self.seen[-1] for c in m.get("tool_calls") or []]
         results = [m["tool_call_id"] for m in self.seen[-1] if m["role"] == "tool"]
         self.assertEqual(calls, results)  # the LLM API rejects a call that has no result
-        self.assertEqual(len(calls), 1)
 
     def test_errors_are_told_and_the_next_message_works(self):
         busy = urllib.error.HTTPError("u", 429, "quota", {}, None)
@@ -146,8 +160,6 @@ class Chat(unittest.TestCase):
             self.assertEqual(ev[-1]["type"], "error")
             self.assertIn(words, ev[-1]["text"])
         self.assertEqual(self.say("hello?", "Hi.")[-1]["text"], "Hi.")
-        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
-            self.assertIn("GEMINI_API_KEY", self.say("hi")[-1]["text"])
 
     def test_page_and_text_limits(self):
         self.assertIn("<title>Twiggy Genie</title>", http("GET", "/").read().decode())
