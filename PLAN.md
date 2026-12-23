@@ -10,7 +10,7 @@ Status 21 Dec: stack is Python (D1). Dataset in `data/`. Lead proposes hosting, 
 | Wed 23 | MCP server (M3), confirmation id flow; checked in MCP Inspector against the live URL |
 | Thu 24 | Genie agent (M4) on the same tools; guardrails (M5) in code |
 | Fri 25 | Eval script (M6) on 25+ intents, results in README; hidden-test copy; fix the worst failure and write it up |
-| Sat 26 | G1 to G3 if time; README, ARCHITECTURE.md; incognito check; **submit by 10 PM** |
+| Sat 26 | README, ARCHITECTURE.md; incognito check; **submit by 10 PM** |
 | Sun 27 | Buffer only. Walkthrough prep with Arka (docs/EXPLAIN.md) |
 
 Arka is at ICPC volunteering on 22 and 23 Dec (full days): agents work, Arka reviews in the evenings.
