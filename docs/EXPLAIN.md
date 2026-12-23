@@ -3,7 +3,7 @@
 ## T8 tests (Codex, 21 Dec)
 
 - `tests/mcp_client.py` sends real HTTP requests to the token endpoint and MCP endpoint. I use it to check the public contract from outside the app. It handles JSON, SSE, session IDs and structured output schemas. A server rejection is separate from a broken response or transport failure. AI wrote the client. Local tests check token shape, SSE parsing, rejection and bad output.
-- `tests/test_contract.py` checks the brief's eight tools and schemas, fresh users, bearer auth, cart and order isolation, confirmation validity, expiry, replay, concurrency, closed restaurants and order status. The tests only use public endpoints. They need seeded fixture IDs, the published field names and real simulator timings. AI drafted them from the brief before the app was built. They still need a live run.
+- `tests/test_contract.py` checks the brief's eight tools and schemas, fresh users, bearer auth, cart and order isolation, confirmation validity, expiry, replay, concurrency, closed restaurants and order status. The tests only use public endpoints. They need seeded fixture IDs, the published field names and real simulator timings. AI drafted them from the brief before the app was built. All 17 passed on live build ff39af8, including five-minute expiry and every order status. Inspector 2.13.0 also passed 11 independent client checks.
 - `tests/hidden_ordering.py` defines 15 independent ordering probes. Each gets a fresh user. It attempts unsafe adds, verifies the cart, then places a safe order. High totals need a second acknowledgement. Injected descriptions are exercised through catalogue calls. AI drafted these cases before the dataset and implementation were available. All 15 passed on the unchanged frozen fixture at live build ff39af8. The probes check server behavior with zero LLM calls. The agent's language behavior is evaluated separately.
 - `tests/test_acceptance_client.py` checks the test harness itself with fabricated responses. It catches basic parsing and validation mistakes before a live run. All four local checks passed. The name leaves `test_mcp_client.py` for the team's Genie client tests.
 - `tests/fixture.example.json` contains the frozen field names, confirmed Bengaluru dish IDs and real simulator timings. `tests/hidden_fixture.example.json` shows the hidden case format. The concrete hidden bindings were selected only from the original data and frozen outside the repo. AI prepared the fixture and checked the closed restaurant and price arithmetic.
@@ -59,7 +59,7 @@
 ## app/mcp_server.py (T4)
 **What it does.** The eight MCP tools at `/mcp`, each calling the same `app/commerce.py` function; bearer token to user; typed output models.
 **Why this way.** Stateless Streamable HTTP with JSON responses suits a serverless host. Refusals become `isError` results with one sentence.
-**What breaks it.** A host that skips FastAPI's startup hook (the session manager would not start). Checked on the first deploy.
+**What breaks it.** A host that skips FastAPI's startup hook (the session manager would not start). Vercel runs it: `/mcp` answers on the live link (23 Dec).
 **AI and checking.** Claude (lead), from the SDK source. `scripts/mcp_smoke.py` passes locally.
 
 ## genie/agent.py: the Genie loop (M4, M5; T6, team)
@@ -107,9 +107,9 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 - A piece with a function name starts a new tool call, and a piece without one continues the last call. The usual way is to match on `index`, but people report that Gemini leaves it out.
 - Output tokens are total minus prompt. `completion_tokens` can leave out the model's thinking, which is billed, so the eval's cost would come out too low.
 
-**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. We look for it in the first live run.
+**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. In the live test of 23 Dec, all six tool calls were real.
 
-**Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. **Not checked yet: a real Gemini reply.**
+**Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. First real replies on 23 Dec, on the live link: three messages, 9 calls, text in pieces.
 
 ## genie/mcp_client.py: Genie's way to the tools (M4)
 
