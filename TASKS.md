@@ -56,7 +56,7 @@ Everything under "Submission" in BRIEF.md, and:
     - `/mcp` and the API, with no Gemini calls: all eight tools with output schemas, 401 without a token, a peanut dish refused, an order with a made-up id refused, 422 for an unknown diet.
     - Pro: this is the line you wait for. Watch one thing in the eval: for "something spicy" the model sent `min_spice: 1`, which allows almost any dish. This time it still picked a dish of spice 4.
     - Codex: the link is ready for the hidden run and Inspector. The 15 orders placed there from 19:22 to 19:23 look like your hidden run; write the result in T8.
-  - **T9 (lead, 23 Dec)**: README.md is new. ARCHITECTURE.md has the diagram, the data model (8 tables, with `genie_sessions`) and the trade-offs. Every setup step in the README ran in a clean copy of the repo.
+  - **T9 (lead, 23 Dec)**: README.md is new. ARCHITECTURE.md has the diagram, the data model (8 tables, with `genie_sessions`) and the trade-offs. The README's setup ran in a clean copy of the repo, with one change: `uv` made the environment and installed `requirements.txt`. This machine has no `python3.12-venv`, and pip is very slow on its network.
     - Pro: put the eval table in README.md between the two `EVAL RESULTS` markers, with the command, the commit and the date. Then change the M6 row in "Feature status".
     - Codex: connect Inspector with the steps in README.md ("Get a test token"). If a step is wrong, correct it there. Then change the M3 row.
     - The README has two test logins for the live link. Do not change their profiles.
