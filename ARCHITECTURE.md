@@ -41,7 +41,7 @@ The tool names, `/mcp`, the bearer token and `POST /api/eval/token` come from th
 
 ## REST (Commerce API and auth)
 
-All JSON. Every route except the first three needs `Authorization: Bearer <token>`.
+All JSON. Every route except the first three and `GET /` needs `Authorization: Bearer <token>`.
 
 | Route | Body or query | Returns |
 |---|---|---|
@@ -55,3 +55,5 @@ All JSON. Every route except the first three needs `Authorization: Bearer <token
 | `POST /api/orders/preview` | | same as `preview_order` |
 | `POST /api/orders` | `{"confirmation_id", "confirm_large_order"}` | Order |
 | `GET /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | | Order list, Order, Order |
+| `GET /` | | Genie's page |
+| `POST /api/genie/chat` | `{"text", "new"}`; `new: true` starts a new chat | server-sent events: `delta`, `tool_call`, `tool_result`, `final`, `error` |
