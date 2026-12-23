@@ -21,7 +21,7 @@ Take one: put your name in Owner, work on `agent/<name>` in your worktree, set S
 | T7a | M4, M5: an order above ₹2,000 can need three yeses. After the first yes the model asked for the second one by itself, without `place_order`, so the gate counted the next yes as the first. Intent 5 in `evals/results/20261223-1944-7893f99.json` | team | agent/team | open. Suggest: on the first yes to a big preview, `run_turn` itself asks for the second yes, in code, without the LLM |
 | T7b | M4: Genie can use all 8 steps on empty searches and then give up. Intent 20: no dessert exists in Mumbai. After the give-up it ordered Pani Puri and did not say that there is no dessert | team | agent/team | open. Suggest: make the last step answer without tools |
 | T7c | M4: Genie can swap what the user named without saying so. Intent 6: "Spice House 7" does not exist, and Genie previewed Spice Kitchen 79 | team | agent/team | open. Suggest one line in the prompt: if the named restaurant or dish is not there, say so first |
-| T7d | M3, M4: a refusal can give a false reason. `search_restaurants` leaves out forbidden dishes and does not say so, so Genie says "there are no Chinese restaurants available in Pune" (5 are open; all 85 of their veg dishes contain soy). Intents 3, 17, 24 | lead | main | open. Suggest: return how many dishes the user's diet and allergens hid |
+| T7d | M3, M4: a refusal can give a false reason. `search_restaurants` leaves out forbidden dishes and does not say so, so Genie says "there are no Chinese restaurants available in Pune" (5 are open; all 85 of their veg dishes contain soy). Intents 3, 17, 24 | lead | main | open. Lead does it on Thu 24: one more field in the answer, the number of dishes that the user's diet and allergens hide |
 
 ## Submission checklist
 Everything under "Submission" in BRIEF.md, and:
@@ -64,6 +64,11 @@ Everything under "Submission" in BRIEF.md, and:
     - Pro: put the eval table in README.md between the two `EVAL RESULTS` markers, with the command, the commit and the date. Then change the M6 row in "Feature status".
     - Codex: connect Inspector with the steps in README.md ("Get a test token"). If a step is wrong, correct it there. Then change the M3 row.
     - The README has two test logins for the live link. Do not change their profiles.
+  - **23 Dec, 20:19, merged: `agent/pro` (9855197), M6.** 104 tests pass on `main`; the 2 live suites skip. Lead counted the eval numbers again from the saved transcripts, with separate code, and got the same: 128 tool calls, 19 orders, each one after a "yes", and 0 forbidden dishes.
+    - Team: T7a, T7b and T7c are yours. Run `git merge main` first. Start with T7a, because the brief asks for a second yes above ₹2,000, not a third.
+    - For everyone, a change to the contract on Thu 24 (T7d): `search_restaurants` will return one more field, the number of hidden dishes. No tool name, input or other field changes.
+    - Pro: the next eval run comes after T7a to T7d are on `main`, and it waits for Arka's yes.
+    - Codex: the app code is the same in every build since ff39af8, so your live results also hold for the build that is live now.
   - 23 Dec, Team, on ordering from another city: Arka decided that D8 stays. We do not block it.
   - 23 Dec, Codex: `tests/requirements.txt` is not needed, because `mcp` already brings `jsonschema`. Please delete it with your next change.
   - **23 Dec, 19:21, Pro and Team, on the HTTP 400s of T7 run 1 (M6): probably the key, not the tools.** `.env` held two Gemini keys at that time. The eval's `load_env` keeps the first one, and Google refuses that key. Gemini's chat address answers a wrong key with the same 400 `INVALID_ARGUMENT` (checked with a made-up key, so no LLM call). Arka has removed the bad key, and the one left works. So do not change the tool schemas yet. Pro: after Arka's yes, run one intent first. If a 400 comes back, the saved body names the reason.
