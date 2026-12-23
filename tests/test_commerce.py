@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 if "DATABASE_URL" not in os.environ:
     raise unittest.SkipTest("DATABASE_URL not set")
 
+import psycopg  # noqa: E402
+
 from app import auth, commerce  # noqa: E402
 from app.commerce import Refused  # noqa: E402
 from app.db import pool  # noqa: E402
@@ -50,6 +52,18 @@ class StatusAndEta(unittest.TestCase):
         lat, lng = commerce.CITY_CENTRES["Pune"]
         self.assertEqual(commerce.travel_minutes("Pune", lat, lng), 1)
         self.assertEqual(commerce.travel_minutes("Pune", lat + 0.08, lng), 27)  # 0.08 deg lat = 8.896 km = 26.7 min at 20 km/h
+
+
+class Database(unittest.TestCase):
+    def test_pool_survives_a_closed_connection(self):
+        """Neon closes connections when it suspends; the next request must not fail."""
+        with pool.connection() as conn:
+            pid = conn.info.backend_pid
+        with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as admin:
+            admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+        for _ in range(pool.max_size):  # the pool rotates, so this reaches the closed one
+            with pool.connection() as conn:
+                conn.execute("SELECT 1")
 
 
 class Profiles(unittest.TestCase):
