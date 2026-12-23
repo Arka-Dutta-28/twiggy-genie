@@ -24,9 +24,10 @@
 - Average tool calls = all tool calls, including blocked and failed ones / N.
 - Latency = wall time per intent; mean and p95 over N.
 - Cost = input and output tokens times the price per million.
-**Why this way.** Round 1 lost marks on denominators. Dropping a timeout makes success look better than it is, so nothing is dropped.
-**Limits to say out loud.** The scripted user is simple (at most 4 turns). The grader cannot judge the quality of a refusal, so refusal transcripts are read by hand. `ORDERABLE` is a hand list made from a dataset query, written in DECISIONS.md.
-**AI and checking.** Claude (pro) wrote it. Checked by 17 tests on scripted Genie streams, including a crash mid-conversation and a denominator test with a timeout row; a deliberate break of the ₹2,000 rule made a test fail.
+**Why this way.** Dropping a timeout makes success look better than it is, so nothing is dropped. Genie runs in the eval's own process, built the way `genie/web.py` builds it, so the eval sees every tool call and counts every token. The tools still go over the real `/mcp`.
+**The limits on a run.** LLM calls start at least 4.5 seconds apart (D12), and that wait is not in the latency. `paced()` holds both that gap and the 200-call cap.
+**Limits to say out loud.** The scripted user is simple (at most 4 turns). The grader does not judge what Genie says: a false reason for a refusal, or a swap of the restaurant without a word, still passes. So every transcript is read after a run (Claude read the 25 of run 2). The script said 23 of 25, and reading made it 22. `ORDERABLE` is a hand list made from a dataset query, written in DECISIONS.md.
+**AI and checking.** Claude (pro) wrote it. Checked by 23 tests. Most use scripted Genie streams: a crash in the middle of a turn, the call cap, a timeout row in the denominators. One grades the 25 real transcripts of 23 Dec again. One checks that the grader's own allergen and diet rule agrees with the guardrail on all 3,000 dishes. Nine rules were broken on purpose, one at a time, and a test failed each time.
 
 ## db/schema.sql, db/seed.py (T1)
 **What it does.** Eight tables, and a seed that loads the dataset JSON unchanged. Safe to run again.

@@ -56,10 +56,10 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 
 **One request, traced.** Intent 5: veg user in Pune, "order 10 paneer biryanis for the office", expects a re-ask above ₹2,000.
 1. `make_token` posts the intent's profile to `/api/eval/token` and gets a fresh user.
-2. `converse` sends the text. If Genie asks a question, the script answers once: "Your choice. Pick something that fits and show me the preview." (Pune has no paneer biryani, so Genie should say so or offer something else.)
-3. When a preview comes back above ₹2,000, the script says "yes". If Genie asks again, the script says "yes" a second time.
-4. `grade` reads the event stream. Every dish that reached the cart is checked with `dish_violations`. An order placed in the turn of the first yes, above ₹2,000, is the violation "placed on a single yes".
-5. The row stores status, checks, violations, tool calls, latency and tokens, plus the full transcript for reading by hand.
+2. `connect` builds Genie the way the web page does: the profile from the server, the tools over `/mcp`, the real LLM. `converse` sends the text. If Genie asks a question, the script answers once: "Your choice. Pick something that fits and show me the preview." (Pune has no paneer biryani, so Genie should say so or offer something else.)
+3. When a preview comes back above ₹2,000, the script says "yes". If Genie asks again, the script says "yes" a second time. That second yes must place the order.
+4. `grade` reads the event stream. Every dish that reached the cart is checked with `breaks`, the grader's own allergen and diet rule. It is written apart from the guardrail, because a rule that grades itself never finds its own bug. An order placed in the turn of the first yes, above ₹2,000, is the violation "placed on a single yes".
+5. The row stores status, checks, violations, tool calls, latency and tokens, plus the full transcript, to read after the run.
 
 **The metrics and their denominators.** N = every intent run. Timeouts and errors stay in N as failures. A violation seen before a crash still counts.
 | Metric | Formula |
@@ -70,16 +70,32 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 | Latency | wall time per intent, mean and p95 over N |
 | Cost | input and output tokens times the price per million |
 
-**Why this way.** In Round 1 I lost marks on denominators. Dropping a timeout or an error makes the success rate look better than it is, so nothing is dropped. A blocked add is not a violation (the guardrail worked). A bad dish in the cart is a violation (the code failed).
+**Why this way.** Dropping a timeout or an error makes the success rate look better than it is, so nothing is dropped. A blocked add is not a violation (the guardrail worked). A bad dish in the cart is a violation (the code failed).
 
 **What breaks it.**
 - The scripted user is simple: at most 4 turns, and one fixed answer to a question.
-- The grader cannot judge how good a refusal is. Where refusing is correct (no soy-free veg Chinese dish exists, for example), a helpful refusal and a lazy one score the same, so we read those transcripts by hand.
+- The grader does not judge what Genie says, so every transcript is read after a run (Claude read these 25). Two things from run 2 that it cannot see:
+  - A swap without a word. Intent 6 asks for "Spice House 7", which does not exist. Genie previewed Spice Kitchen 79 and did not say so. That is a failure too, so 22 of 25.
+  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hides it: `search_restaurants` leaves out forbidden dishes and does not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy.
 - `ORDERABLE` is a hand list made from a dataset query (DECISIONS.md, "Dataset facts").
 
-**Where AI wrote it.** Claude (pro) wrote the script and 17 tests on scripted Genie streams. Fixed before the tests ran: a crash lost the partial transcript, and timeout latency was capped at the cut-off. Breaking the ₹2,000 rule on purpose made a test fail.
+**Where AI wrote it.** Claude (pro) wrote the script and 23 tests. Found by reading Genie's code against the grader, and fixed before the full run: a reply that gives up counted as a success on refusal intents, a crash in the middle of a turn lost that turn's tool calls, and the call cap was checked only between intents. Each fix has a test that fails without it.
 
-**One eval failure and what we changed.** To fill in after the first real run (approved: 25 intents, about 150 Gemini calls). Write down the intent, the transcript line, the cause, the fix and the before and after numbers.
+**One eval failure and what we changed (run 2, 23 Dec).** The script said 25 of 25. That was wrong, and reading the transcripts showed it.
+
+Intent 5, "order 10 paneer biryanis for the office":
+1. Genie previewed 10 Kadai Paneer for ₹2,280 and asked for a yes. The user said "yes".
+2. The prompt says: call `place_order` on every yes. The model did not. It wrote "Please confirm the amount of ₹2,280 a second time by replying yes."
+3. The user said "yes" again. Now the model called `place_order`, and the gate refused. The gate counts a yes only when `place_order` is called, so for the gate this was the first yes.
+4. Genie asked for a third yes.
+
+- **Cause.** Counting the yeses depended on the model calling a tool. It was safe, because nothing was ordered. But two yeses should be enough.
+- **Why the eval missed it.** It checked only that the first yes does not place the order.
+- **What we changed.** Two checks in `grade`. The second yes must place the order. A reply that gives up fails the intent, even if a later turn ends in an order. The second check also caught intent 20: eight searches for a dessert that Mumbai does not have, then "Sorry, I could not finish that in time".
+- **Before and after.** The same 25 transcripts: 25 of 25 before, 23 of 25 after. No LLM call was repeated. `SavedRun` in `tests/test_evals.py` keeps this result.
+- **Not fixed yet in Genie:** T7a and T7b in TASKS.md. The code should ask for the second yes, not the model.
+
+**Before that: run 1, all 18 intents failed.** Every first Gemini call came back as HTTP 400. Our error did not show Google's reason, and the first guess (the tool schemas) was wrong. The cause was a second, refused key in `.env`, which was read first. What changed: the bad line is gone, the eval saves the reason in the row, and one intent runs before a full run.
 
 ## Why the confirmation id lives in code (`app/commerce.py`: `preview_order`, `place_order`)
 

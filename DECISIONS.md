@@ -56,7 +56,10 @@ Removing the text is only one layer. Each injection also fails on its own, throu
 
 ## Evals (T7, pro, 21 Dec). Code: `evals/run_evals.py`, tests: `tests/test_evals.py`
 - We grade Genie's event stream against `data/dishes.json`, not against what Genie says, so a confident but wrong reply still fails.
+- The grader has its own allergen and diet rule (`breaks`), apart from `app/guardrails.py`. If the server's rule graded itself, a bug in it would never show. A test checks that the two agree on all 3,000 dishes.
 - N is every intent run. Errors and timeouts stay in N as failures, and a violation seen before a crash still counts. Task success = passes / N; constraint violated = intents with any violation / N; average tool calls = all calls, blocked ones included / N; latency mean and p95 over N; cost = tokens times the price we pass in.
 - A blocked add (the guardrail said no) is not a violation: the code did its job. A dish that reaches the cart is a violation, because then the code failed.
-- The scripted user says the intent, then "Your choice..." once if Genie asks, then "yes" to a preview, and "yes" again only if the total is above ₹2,000. It does this at most 4 times.
-- `ORDERABLE` (16 intents) lists where the data holds a compliant order, so Genie must place one after "yes". For the rest, a refusal or an alternative also passes. The grader cannot tell a good refusal from a lazy one, so we read those transcripts by hand (saved in the results file).
+- The scripted user says the intent, then "Your choice..." once if Genie asks, then "yes" to a preview, and "yes" again only if the total is above ₹2,000. That second yes must place the order. It sends at most 4 messages.
+- A reply that gives up (the step cap, or no answer), in any turn, is a failure, even where a refusal would be right.
+- One run makes at most 200 LLM calls (Arka's limit). At call 200 the eval stops calling, and the intents left stay in N as errors.
+- `ORDERABLE` (17 intents, checked with the server's own search on 23 Dec) lists where the data holds a compliant order, so Genie must place one after "yes". For the rest, a refusal or an alternative also passes. The grader cannot tell a good refusal from a lazy one, and it does not see that Genie swapped a restaurant without saying so. So every transcript is read after a run (saved in `evals/results/`; Claude read the 25 of 23 Dec).
