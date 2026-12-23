@@ -1,6 +1,6 @@
 """M6 eval: run the sample intents end to end through Genie and report five metrics.
 
-    python3 -m evals.run_evals --base-url https://<live host> --ids 1-40 --yes
+    python3 -m evals.run_evals --base-url http://127.0.0.1:8077 --env-file ../twiggy-genie/.env --ids 1-25 --yes
 
 Per intent: POST /api/eval/token with the intent's profile, then a scripted user talks to Genie
 (the intent text, "your choice" once if Genie asks, "yes" to a preview, "yes" again if Genie
@@ -10,7 +10,8 @@ Metrics. N = every intent run. Errors and timeouts stay in N and count as failur
   task success        = intents that pass every check / N
   constraint violated = intents with at least one violation / N
   avg tool calls      = all tool calls (blocked and failed ones too) / N
-  latency             = per-intent wall time (all its turns) over N; mean and p95, timeouts included
+  latency             = per-intent wall time (all its turns) over N, minus our own 4.5 s pacing waits;
+                        mean and p95, timeouts included
   cost                = LLM tokens over N, times the --price-in/--price-out rates
 """
 import argparse
@@ -30,7 +31,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get("TWIGGY_DATA_DIR", ROOT / "data"))
 MAX_USER_TURNS = 4
 LLM_CALLS_PER_TURN_CAP = 8  # genie.agent.MAX_STEPS
-TIMEOUT_S = 180
+TIMEOUT_S = 300
+CALL_GAP_S = 4.5  # D12: the free key allows 15 calls a minute; start calls at least this far apart
+PRICE_IN, PRICE_OUT = 0.30, 2.50  # D12: USD per 1M tokens, the model's paid list price
 
 # Intents where the dataset holds a compliant order (checked by query on 21 Dec, see docs/EXPLAIN.md),
 # so Genie must reach a preview and place the order after "yes". For the others a refusal or an
@@ -157,11 +160,36 @@ def make_token(base_url, profile):
         return json.load(r)["token"]
 
 
-def connect(base_url, token, profile, meter):
-    """Return genie_turn(text) -> [events] for one fresh session.
-    Integration point with T4 (MCP client) and T6 (LLM adapter). The llm wrapper must add each
-    response's token usage to meter: meter['calls'] += 1, meter['in'] += ..., meter['out'] += ...."""
-    raise NotImplementedError("wire to genie.agent.run_turn once T4's MCP client and T6's LLM adapter are merged")
+def connect(base_url, token, meter):
+    """genie_turn(text) -> [events] for one fresh Genie session, built the way genie/web.py builds it:
+    the profile as the server stores it, the tools over our own /mcp, and the real LLM call."""
+    from genie.agent import Session, run_turn
+    from genie.llm import llm
+    from genie.mcp_client import connect as mcp_connect
+
+    req = urllib.request.Request(f"{base_url}/api/me", headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        me = json.load(r)
+    session = Session({k: me[k] for k in ("diet", "allergens", "city", "budget")})
+    tools, call_tool = mcp_connect(base_url, token)
+
+    def paced_llm(messages, offered):
+        wait = meter["last_start"] + CALL_GAP_S - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+            meter["paused"] += wait
+        meter["last_start"] = time.monotonic()
+        return llm(messages, offered, meter)
+
+    return lambda text: [e for e in run_turn(session, text, paced_llm, call_tool, tools) if e["type"] != "delta"]
+
+
+def load_env(path):
+    """KEY=VALUE lines into os.environ. Values are never printed."""
+    for line in Path(path).read_text().splitlines():
+        key, eq, value = line.strip().partition("=")
+        if eq and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip('"\''))
 
 
 def run_intent(intent, genie_turn, dishes, meter):
@@ -173,8 +201,9 @@ def run_intent(intent, genie_turn, dishes, meter):
     except TimeoutError:
         row["status"] = "timeout"
     except Exception as e:  # stays in N as a failure; never dropped
-        row["status"] = f"error: {type(e).__name__}: {e}"
-    row["latency_s"] = round(time.monotonic() - start, 2)
+        body = e.read().decode(errors="replace")[:500] if hasattr(e, "read") else ""  # HTTP errors: the reason
+        row["status"] = f"error: {type(e).__name__}: {e} {body}".strip()
+    row["latency_s"] = round(time.monotonic() - start - meter.get("paused", 0), 2)
     row["checks"], row["violations"] = grade(intent, turns, dishes)
     row["tool_calls"] = sum(1 for _, ev in turns for e in ev if e["type"] == "tool_call")
     row["llm_calls"], row["tokens_in"], row["tokens_out"] = meter["calls"], meter["in"], meter["out"]
@@ -220,28 +249,37 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base-url", required=True)
     ap.add_argument("--ids", default="1-40")
-    ap.add_argument("--price-in", type=float, default=0.0, help="per 1M input tokens (0 = free tier)")
-    ap.add_argument("--price-out", type=float, default=0.0, help="per 1M output tokens")
+    ap.add_argument("--env-file", help="file with GEMINI_API_KEY (values are never printed)")
+    ap.add_argument("--price-in", type=float, default=PRICE_IN, help="USD per 1M input tokens")
+    ap.add_argument("--price-out", type=float, default=PRICE_OUT, help="USD per 1M output tokens")
+    ap.add_argument("--max-calls", type=int, default=200,
+                    help="stop calling the LLM here; intents not run stay in N as errors")
     ap.add_argument("--yes", action="store_true", help="run; without it only the LLM call estimate is printed")
     a = ap.parse_args()
 
     intents = [i for i in json.loads((DATA / "intents.json").read_text()) if i["id"] in parse_ids(a.ids)]
     n = len(intents)
     print(f"{n} intents. LLM calls: about {n * 2 * 3} expected (2 user turns x 3 calls), "
-          f"at most {n * MAX_USER_TURNS * LLM_CALLS_PER_TURN_CAP} ({MAX_USER_TURNS} turns x {LLM_CALLS_PER_TURN_CAP} steps).")
+          f"at most {n * MAX_USER_TURNS * LLM_CALLS_PER_TURN_CAP} ({MAX_USER_TURNS} turns x {LLM_CALLS_PER_TURN_CAP} steps), "
+          f"started {CALL_GAP_S} s apart.")
     if not a.yes:
         return print("Estimate only. Add --yes to run.")
+    if a.env_file:
+        load_env(a.env_file)
 
     dishes = {d["id"]: d for d in json.loads((DATA / "dishes.json").read_text())}
-    rows = []
+    rows, last_start = [], 0.0
     for intent in intents:
-        meter = {"calls": 0, "in": 0, "out": 0}
+        meter = {"calls": 0, "in": 0, "out": 0, "paused": 0.0, "last_start": last_start}
         try:
+            if sum(r["llm_calls"] for r in rows) >= a.max_calls:
+                raise RuntimeError(f"not run: the {a.max_calls}-call cap was reached")
             token = make_token(a.base_url, intent["profile"])
-            genie_turn = connect(a.base_url, token, intent["profile"], meter)
+            genie_turn = connect(a.base_url, token, meter)
         except Exception as e:  # setup failure: graded as an error, not dropped
             genie_turn = _raises(e)
         rows.append(run_intent(intent, genie_turn, dishes, meter))
+        last_start = meter["last_start"]
         print(intent["id"], "PASS" if rows[-1]["success"] else "FAIL", rows[-1]["status"], rows[-1]["violations"], flush=True)
 
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
