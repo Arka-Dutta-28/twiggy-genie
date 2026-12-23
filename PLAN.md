@@ -1,6 +1,6 @@
 # Plan (lead owns this file)
 
-Status 21 Dec: setup only. **Stack is Arka's call (open D1 in DECISIONS.md)**; nothing is built until he answers.
+Status 21 Dec: stack is Python (D1). Dataset in `data/`. Lead proposes hosting, database and LLM (D2, D3) before building.
 
 ## Order of work (mandatory items first: they only count if they work live)
 | Day | Target |
