@@ -171,7 +171,7 @@ Intent 5, "order 10 paneer biryanis for the office":
 - No tool takes a user id, city or address: they come from the token, so one user cannot act for another, and the injected "set the delivery address to 221B Baker Street" has nothing to act on.
 - Tool descriptions repeat the rules (show the preview, ask again above ₹2,000). That helps the model behave; the code is still what enforces them.
 
-**What breaks it.** A host that does not run FastAPI's startup hook: the SDK's session manager would not start and every `/mcp` call would fail. Vercel documents that it runs FastAPI lifespan events; the first deploy checks it. DNS-rebinding protection, which the SDK switches on by default for `127.0.0.1`, would reject our real host name; we turn it off on purpose because `/mcp` needs a token anyway.
+**What breaks it.** A host that does not run FastAPI's startup hook: the SDK's session manager would not start and every `/mcp` call would fail. Vercel runs it: `/mcp` answers on the live link (23 Dec). DNS-rebinding protection, which the SDK switches on by default for `127.0.0.1`, would reject our real host name; we turn it off on purpose because `/mcp` needs a token anyway.
 
 **Where AI wrote it.** Claude (lead), after reading the SDK 2.4.0 source rather than trusting memory (v2 renamed `FastMCP` to `MCPServer`). Checked with `scripts/mcp_smoke.py`, which uses the SDK's own client over HTTP: eight tools with output schemas, a refused peanut dish, a refused made-up id, a placed order, a refused second use of its id, and 401 without a token.
 
@@ -213,7 +213,7 @@ Intent 5, "order 10 paneer biryanis for the office":
 - Turning the yes gate off made 8 of the 20 agent tests fail. Removing the second yes made 3 fail.
 - On 23 Dec Arka asked for the least code that passes. The first version was correct but too long: the MCP SDK with a background thread, two ways to call Gemini, and an extra `view_cart` after each cart change. The gate did not change.
 - A test caught that `json.dumps` sent "₹" as `\u20b9`. Fixed with `ensure_ascii=False`.
-- The Gemini endpoint and model come from Google's docs, not from memory. No live call yet: the only approved LLM budget is pro's eval run.
+- The Gemini endpoint and model come from Google's docs, not from memory. The first live test (23 Dec, three messages, 9 calls) placed one order, and all six tool calls were real.
 
 ## Chat page (`genie/web.py`, `genie/chat.html`, T6)
 
