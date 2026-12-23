@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 
 BASE_URL = os.environ.get("LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")  # stable, free tier (Arka, 23 Dec)
 
 
 def make_llm(meter=None, retries=3):

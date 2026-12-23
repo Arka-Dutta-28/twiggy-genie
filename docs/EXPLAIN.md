@@ -83,10 +83,20 @@ If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and mu
 
 ## genie/stub_tools.py
 
-A stand-in for the eight MCP tools, kept in memory, with three dishes from R001. It lets us test the loop before `/mcp` exists. It will be replaced by the MCP client when lead's tool shapes land. Assumption: `add_to_cart` sets the line quantity, and 0 removes the line. Lead has to confirm this or give us a remove tool.
+A stand-in for the eight MCP tools, kept in memory, with three dishes from R001. It lets us test the loop before `/mcp` exists. The app does not use it: Genie now talks to the real tools through `genie/mcp_client.py`. `add_to_cart` sets the line quantity and 0 removes the line, as frozen in ARCHITECTURE.md.
 
 **Second yes above ₹2,000 (added 22 Dec).** `preview_order` marks a preview as big when the server sends `needs_reconfirm` or the total is above `BIG_ORDER_LIMIT` (2000, the same rule as `app/guardrails.py`). The first yes to a big preview is blocked, and the LLM is told to repeat the total and ask again. A yes in a later turn passes, and only then does the gate add `confirm_large_order: true`. The gate strips that flag from whatever the LLM sends, so the LLM can never skip the re-ask.
 
 ## genie/llm.py
 
-One POST to Gemini's OpenAI-compatible endpoint (`/v1beta/openai/chat/completions`, model `gemini-3-flash-preview`, which has a free tier). It uses stdlib `urllib`, so there is no SDK. It retries 429 and 5xx with backoff, and counts calls and tokens in `meter` for the eval's cost column. It returns the assistant message untouched. That matters because Gemini 3 puts a thought signature in each tool call, and the next request must send it back, or Gemini rejects it. The key comes from `GEMINI_API_KEY` in `.env`. Tests mock `urlopen`, so they make no network calls.
+One POST to Gemini's OpenAI-compatible endpoint (`/v1beta/openai/chat/completions`, model `gemini-3.8-flash`, stable and with a free tier; it replaced `gemini-3-flash-preview` on 23 Dec because Google can retire previews). It uses stdlib `urllib`, so there is no SDK. It retries 429 and 5xx with backoff, and counts calls and tokens in `meter` for the eval's cost column. It returns the assistant message untouched. That matters because Gemini 3 puts a thought signature in each tool call, and the next request must send it back, or Gemini rejects it. The key comes from `GEMINI_API_KEY` in `.env`. Tests mock `urlopen`, so they make no network calls.
+
+## genie/mcp_client.py
+
+**What it does.** `MCPTools.connect(base_url, token)` opens the official MCP SDK client on `/mcp` with the user's bearer token. `openai_tools` is the server's tool list in the format the LLM needs. Calling the object, `tools(name, args)`, runs one tool and returns its data as a dict. A refusal (`is_error`) becomes `{"error": "<the server's sentence>"}`, so the LLM can read why and tell the user.
+
+**Why this way.** Genie goes through `/mcp` like Claude Desktop does, so the same guardrails and the same per-user token apply, and there is one set of tools to test. The loop is plain synchronous Python and the SDK is async, so one background thread runs the async side. One task in it opens and closes the connection, because the SDK requires both in the same task.
+
+**What breaks it.** A server that is down: `connect` raises, and the page has to say so. A call that takes over 30 seconds raises, and the loop hands that to the LLM as an error. Forgetting `close()` leaves a thread and a connection open.
+
+**Where AI wrote it and how it was checked.** Claude (team), from the installed SDK 2.4.0 source. Three tests use a small in-process MCP server: tool listing, a result and a refusal, and the full agent loop over MCP. A fourth test runs against a live server when `TWIGGY_BASE_URL` is set.
