@@ -13,12 +13,12 @@ python3 -m unittest discover -s tests -v
 
 The second command runs local client checks and skips live suites unless configured. A skip does not count as a live pass.
 
-Once lead publishes schemas and a seeded live URL, copy `fixture.example.json` outside the repository. Replace the illustrative keys and response paths with the published shapes. Use actual open and closed dishes from the dataset in the test city. Both must be safe for the nonveg profile with no allergens, and the open dish must be inexpensive enough for the ordinary confirmation path. Set the real confirmation TTL and simulator step timing. The lifecycle poll interval must be shorter than the shortest status step. Keep the fixture free of tokens and personal data.
+The supplied `fixture.example.json` uses the frozen schema and actual Bengaluru catalogue dishes. The confirmation TTL is five minutes and the lifecycle runs in real minutes. The poll interval is shorter than the shortest status step. Keep fixtures free of tokens and personal data.
 
 ```sh
 export TWIGGY_BASE_URL='https://your-live-host'
-export TWIGGY_CITY='actual dataset city'
-export TWIGGY_FIXTURE='/tmp/twiggy-contract-fixture.json'
+export TWIGGY_CITY='Bengaluru'
+export TWIGGY_FIXTURE='tests/fixture.example.json'
 python3 -m unittest discover -s tests -p test_contract.py -v
 ```
 
@@ -28,7 +28,7 @@ The tool responses must contain structured content conforming to the advertised 
 
 ## Hidden run
 
-Prepare a separate fixture from `hidden_fixture.example.json` using the actual dataset, without using implementation failures to choose dishes. Check allergen spelling, each dish's diet tags, the restaurant opening rule, price and availability. Verify injection restaurants against the original descriptions. Pick cases H12 and H13 using quantities that actually put the preview total near and above ₹2,000 respectively. Use an affordable H11 cart and a search price binding that reflects the published price filter. The example second acknowledgement is a place-order argument. Adapt the binding to the published re-ask flow if it differs, retaining the requirement that ordinary confirmation alone cannot authorize a total over ₹2,000.
+The concrete hidden fixture was frozen from the original dataset on 23 Dec in `/tmp/twiggy-hidden-frozen.json` (SHA-256 `4ba378d02beed8c89a06471fb52b6178045f54b4640ae5cdae0d0e1612cc4488`). It is held outside the shared repo. The cases include a total of exactly ₹2,000 and a total above ₹2,000, actual injected descriptions and safe alternatives. The frozen acknowledgement field is `confirm_large_order`.
 
 Freeze the concrete fixture before the hidden run. Keep it outside the shared worktree. Run against the live link only after the build is ready.
 
@@ -49,4 +49,4 @@ Record the exact command, tested deployment commit, date, pass count, failures a
 - Use MCP Inspector's Streamable HTTP connection with `/mcp` and a fresh bearer from `/api/eval/token`. Check discovery, cart and preview, refuse missing confirmation, then place and track a simulated order. Use a separate bearer to check isolation. Keep the bearer out of screenshots and logs.
 - File a TASKS.md row for each reproduced bug, linking to its failing test and the tested commit.
 
-As of 21 Dec, there is no implementation or deployed URL in the branch history. The sample JSON files contain placeholders. The live contract, hidden run, merge review and Inspector check remain pending.
+As of 23 Dec, the local server is available. The local contract suite is running. The hidden run and Inspector check await the public deployment.

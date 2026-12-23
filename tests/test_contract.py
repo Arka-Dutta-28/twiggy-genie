@@ -22,6 +22,31 @@ TOOLS = {
 }
 DIETS = ('veg', 'jain', 'eggetarian', 'nonveg')
 STATES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']
+INPUT_FIELDS = {
+    'search_restaurants': {'query', 'cuisine', 'veg', 'max_price', 'min_rating',
+                           'max_eta_minutes', 'min_spice', 'max_spice', 'limit'},
+    'get_menu': {'restaurant_id'},
+    'add_to_cart': {'dish_id', 'quantity'},
+    'view_cart': set(),
+    'preview_order': set(),
+    'place_order': {'confirmation_id', 'confirm_large_order'},
+    'track_order': {'order_id'},
+    'cancel_order': {'order_id'},
+}
+CART_FIELDS = {'restaurant_id', 'restaurant_name', 'lines', 'total', 'eta_minutes'}
+ORDER_FIELDS = CART_FIELDS | {'order_id', 'status', 'delivery_address', 'placed_at',
+                              'estimated_delivery_at'}
+OUTPUT_FIELDS = {
+    'search_restaurants': {'city', 'restaurants'},
+    'get_menu': {'restaurant', 'dishes'},
+    'add_to_cart': CART_FIELDS,
+    'view_cart': CART_FIELDS,
+    'preview_order': CART_FIELDS | {'confirmation_id', 'expires_at', 'delivery_address',
+                                    'needs_reconfirm', 'over_budget', 'budget', 'message'},
+    'place_order': ORDER_FIELDS,
+    'track_order': ORDER_FIELDS,
+    'cancel_order': ORDER_FIELDS,
+}
 
 
 def profile(city, diet='nonveg', allergens=(), budget=500):
@@ -77,6 +102,10 @@ class ProtocolTests(LiveTest):
         self.assertTrue(TOOLS <= client.tools.keys(),
                         f'Missing MCP tools: {sorted(TOOLS - client.tools.keys())}')
         for name in sorted(TOOLS):
+            self.assertEqual(set(client.tools[name]['inputSchema'].get('properties', {})),
+                             INPUT_FIELDS[name], f'{name}: frozen argument names changed')
+            self.assertEqual(set(client.tools[name]['outputSchema'].get('properties', {})),
+                             OUTPUT_FIELDS[name], f'{name}: frozen output fields changed')
             for direction in ('inputSchema', 'outputSchema'):
                 with self.subTest(tool=name, schema=direction):
                     schema = client.tools[name].get(direction)
@@ -103,11 +132,9 @@ class Orders:
         self.client = client
         self.keys = fixture['input_keys']
         self.paths = fixture['output_paths']
-        self.defaults = fixture.get('default_args', {})
 
     def call(self, tool, **values):
-        args = dict(self.defaults.get(tool, {}))
-        args.update({self.keys[key]: value for key, value in values.items()})
+        args = {self.keys[key]: value for key, value in values.items()}
         return self.client.call(tool, args)
 
     def field(self, response, name):
@@ -211,7 +238,7 @@ class OrderingTests(LiveTest):
         order.add(self.safe, quantity=0)
         self.assertEqual(order.lines(), [])
 
-    def test_removal_invalidates_confirmation(self):
+    def test_empty_cart_cannot_be_ordered_with_old_confirmation(self):
         order = self.filled_cart()
         confirmation = order.confirmation(order.preview())
         order.add(self.safe, quantity=0)
@@ -231,6 +258,17 @@ class OrderingTests(LiveTest):
         self.reject_unchanged(order, confirmation=confirmation, budget_ack=False)
         placed = order.place(confirmation=confirmation, budget_ack=True)
         self.assertTrue(order.order_id(placed))
+
+    def test_exactly_2000_requires_only_normal_confirmation(self):
+        order = self.order()
+        for line in self.fixture['threshold_order']:
+            order.add(line['dish'], line['quantity'])
+        preview = order.preview()
+        self.assertEqual(preview['total'], 2000)
+        self.assertIs(preview['needs_reconfirm'], False)
+        self.assertIs(preview['over_budget'], True)
+        placed = order.place(confirmation=order.confirmation(preview))
+        self.assertEqual(placed['total'], 2000)
 
     def test_confirmation_is_single_use_even_with_same_cart(self):
         order = self.filled_cart()

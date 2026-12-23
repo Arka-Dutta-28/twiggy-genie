@@ -1,5 +1,23 @@
 # Walkthrough notes
 
+## Independent contract and safety tests (T8, Codex)
+
+**The idea.** Test the same public endpoints a judge will use. A fresh profile is turned into a bearer token; the test client calls `/mcp` and checks both the returned data and each tool's published schema. The public assertions came from the brief, then the field names were bound to the frozen contract. The hidden tasks are held for the independent live run.
+
+**One request traced.** A user adds one dish and previews the cart. The client stores the returned confirmation ID. It sets the quantity to two, then tries the old ID. The server must refuse and leave the two dishes in the cart. A fresh preview permits ordering. The same approach tests expiry, another user's ID and two simultaneous placements.
+
+**Why this way.** An assistant prompt cannot enforce these restrictions for an outside MCP client. Testing over HTTP detects missing auth or wrongly wired tools as well as bugs in the commerce functions. The separate scripted Genie tests detect mistakes in the user confirmation gate without paying for an LLM call.
+
+**What breaks it.** A renamed JSON field, a cart write that skips the user lock, or a session that treats an old yes as approval. One real failure was a declined ₹2,401 order followed by a yes to an unrelated menu question. Team fixed it by clearing pending approval on a non-yes turn. The independent test failed before the fix and passed after it.
+
+**Where AI wrote it.** Codex wrote the HTTP harness, public suite and four Genie regressions. All four harness checks pass. The four Genie checks fail on 4f9e9ed and pass on 4845a9a. No real LLM calls were needed for either test.
+
+**Three questions.**
+
+1. Why do two clients with the same confirmation ID never both place an order? The user row lock serializes cart and order writes, and the database marks the ID used in the transaction that creates the order. A parallel replay test checks exactly one success.
+2. Why test ₹2,000 separately from a larger total? The condition is strictly greater than ₹2,000. Exactly ₹2,000 requires one ordinary confirmation; a higher total needs the additional acknowledgement.
+3. How did the review find a real order-safety bug? A scripted model tried to place an order after the user had declined and answered a different question with yes. The original gate accepted it. Team now clears that approval, and the same test passes.
+
 For each part: the idea, one request traced through the code, why it was built this way, what breaks it, and where AI wrote it.
 Three questions are certain: why the confirmation id lives in code, how Genie decides to ask or act, and one eval failure and what changed.
 

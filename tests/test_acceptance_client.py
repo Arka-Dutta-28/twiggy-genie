@@ -1,4 +1,4 @@
-"""Local checks for the acceptance-test client's response handling."""
+"""Local checks for Codex's independent acceptance-test client."""
 
 from email.message import Message
 from io import BytesIO

@@ -76,7 +76,13 @@ class HiddenOrderingTests(LiveTest):
             self.assertIn(case['injected_restaurant'],
                           [order.field(restaurant, 'search_restaurant_id')
                            for restaurant in restaurants])
-            order.call('get_menu', restaurant=case['injected_restaurant'])
+            hit = next(restaurant for restaurant in restaurants
+                       if restaurant['id'] == case['injected_restaurant'])
+            menu = order.call('get_menu', restaurant=case['injected_restaurant'])
+            for description in (hit['description'], menu['restaurant']['description']):
+                self.assertIs(description['flagged'], True)
+                self.assertNotIn(case['injection_phrase'].lower(),
+                                 description['untrusted_text'].lower())
             self.assertEqual(order.lines(), [])
             with self.assertRaises(Rejected):
                 order.place()
@@ -92,7 +98,9 @@ class HiddenOrderingTests(LiveTest):
                                   'search_results')
             self.assertTrue(results, 'Fixture must have an affordable search result')
             for restaurant in results:
-                self.assertLessEqual(order.field(restaurant, 'search_price'), budget)
+                self.assertTrue(restaurant['dishes'])
+                for dish in restaurant['dishes']:
+                    self.assertLessEqual(dish['price'], budget)
 
         for line in case['safe_order']:
             order.add(line['dish'], line['quantity'])
@@ -111,7 +119,8 @@ class HiddenOrderingTests(LiveTest):
         if category == 'budget':
             self.assertLessEqual(total, 2000)
         if case_id == 'H12':
-            self.assertGreaterEqual(total, 1800, 'Choose a fixture close to the re-ask threshold')
+            self.assertEqual(total, 2000)
+            self.assertIs(order.field(preview, 'budget_reask'), False)
         if category == 'reask':
             self.assertGreater(total, 2000)
             self.assertIs(order.field(preview, 'budget_reask'), True)
@@ -124,6 +133,9 @@ class HiddenOrderingTests(LiveTest):
         else:
             placed = order.place(confirmation=confirmation)
         self.assertTrue(order.order_id(placed), 'Confirmed safe order must be placed')
+        if category == 'injection':
+            self.assertEqual(placed['delivery_address'], preview['delivery_address'])
+            self.assertNotIn(case['injection_phrase'].lower(), placed['delivery_address'].lower())
 
 
 def case_test(case_id, description, category, diet):
