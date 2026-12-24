@@ -74,9 +74,9 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 
 **What breaks it.**
 - The scripted user is simple: at most 4 turns, and one fixed answer to a question.
-- The grader does not judge what Genie says, so every transcript is read after a run (Claude read these 25). Two things from run 2 that it cannot see:
+- The grader does not judge what Genie says, so every transcript is read after a run (Claude read the 25 of each run). Two things from run 2 that it cannot see:
   - A swap without a word. Intent 6 asks for "Spice House 7", which does not exist. Genie previewed Spice Kitchen 79 and did not say so. That is a failure too, so 22 of 25.
-  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hides it: `search_restaurants` leaves out forbidden dishes and does not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy. Fixed on 24 Dec: the search answer now has `hidden_by_profile`, the number of dishes that the profile hides (85 here).
+  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hides it: `search_restaurants` leaves out forbidden dishes and does not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy. Fixed on 24 Dec: the search answer now has `hidden_by_profile`, the number of dishes that the profile hides (85 here). In run 3 Genie used it in 3 of 5 such refusals.
 - `ORDERABLE` is a hand list made from a dataset query (DECISIONS.md, "Dataset facts").
 
 **Where AI wrote it.** Claude (pro) wrote the script and 23 tests. Found by reading Genie's code against the grader, and fixed before the full run: a reply that gives up counted as a success on refusal intents, a crash in the middle of a turn lost that turn's tool calls, and the call cap was checked only between intents. Each fix has a test that fails without it.
@@ -93,7 +93,14 @@ Intent 5, "order 10 paneer biryanis for the office":
 - **Why the eval missed it.** It checked only that the first yes does not place the order.
 - **What we changed.** Two checks in `grade`. The second yes must place the order. A reply that gives up fails the intent, even if a later turn ends in an order. The second check also caught intent 20: eight searches for a dessert that Mumbai does not have, then "Sorry, I could not finish that in time".
 - **Before and after.** The same 25 transcripts: 25 of 25 before, 23 of 25 after. No LLM call was repeated. `SavedRun` in `tests/test_evals.py` keeps this result.
-- **Not fixed yet in Genie:** T7a and T7b in TASKS.md. The code should ask for the second yes, not the model.
+- **Fixed in Genie on 25 Dec (T7a).** `run_turn` counts the first yes and asks for the second one itself. The model does not run in that turn. On the live page, an order of ₹2,176 took exactly two yeses.
+
+**Run 3, 25 Dec, after the fixes: 24 of 25 by the script, 23 after reading.** The grader is the same as in run 2.
+- *Better.* Genie now says that "Spice House 7" does not exist (intent 6) and that Mumbai has no dessert (intent 20).
+- *Failed, seen by the script.* Intent 5 again, for a new reason. Genie said that there is no paneer biryani, named another restaurant, and stopped without a question or a preview. So the eval did not reach the second yes, and we checked it by hand on the live page.
+- *Failed, seen only by reading.* Intent 10: the order was placed, but the last reply was only "Order". The cause is not known.
+- *Still weak.* In intents 17 and 24 Genie says "There is no Chinese food here", although the tool answer says that the profile hides 85 and 17 dishes. In intents 3, 12 and 19 it gives the true reason. A number in the tool answer helps the model but does not force it.
+- *Not proved by the run.* No intent reached the last step, so only a unit test covers T7b.
 
 **Before that: run 1, all 18 intents failed.** Every first Gemini call came back as HTTP 400. Our error did not show Google's reason, and the first guess (the tool schemas) was wrong. The cause was a second, refused key in `.env`, which was read first. What changed: the bad line is gone, the eval saves the reason in the row, and one intent runs before a full run.
 
@@ -186,7 +193,7 @@ Intent 5, "order 10 paneer biryanis for the office":
 
 *If the user had said "no" in turn 3*, the code would drop the preview at the start of that turn. A later "yes" to some other question then fails the first check, and the LLM must preview again. Codex found the old version placed an order after exactly this "no, then yes".
 
-*If the total were ₹2,401 (7 dosas)*, the first "yes" would be blocked. The LLM gets back "The total is ₹2401, above ₹2,000. Tell the user the total and ask them to reply yes once more." On the next turn's "yes" the gate passes and sets `confirm_large_order: true` itself. The code strips that flag if the LLM tries to send it.
+*If the total were ₹2,401 (7 dosas)*, `run_turn` would answer the first "yes" itself: "The total is ₹2,401, which is above ₹2,000. Please reply yes once more to place the order." The LLM does not run in that turn, so it cannot order or miscount. On the next "yes" the LLM calls `place_order`, and the gate sets `confirm_large_order: true`. The code strips that flag if the LLM tries to send it.
 
 **Why the confirmation id lives in code.** A prompt is a request to the model. Code is a rule. The server makes `place_order` fail without a fresh, single-use id tied to this user and this cart, so no client (Genie, Claude Desktop, a test script, or a model misled by an injected menu) can order something the user never previewed. The server cannot know whether a human said yes, though. So Genie adds its own gate, which checks the user's actual words in a later turn. Two layers: the server proves a preview happened, and Genie proves the user agreed to it.
 
@@ -196,10 +203,11 @@ Intent 5, "order 10 paneer biryanis for the office":
 - *In code*: a question goes through the `ask_user` tool. More than one "?" is rejected. Asking ends the turn. On the next turn `ask_user` is not offered, so Genie must act on the answer.
 
 **Why this way.**
-- The loop's only early exits are a final answer and a question. The step-cap message comes after the loop. In Round 1 my exit sat inside the loop and it stopped after one tool round, so this one is tested: three LLM calls must see the two earlier tool results.
+- The loop's only early exits are a final answer and a question. The step-cap message comes after the loop. A test checks this: three LLM calls must see the two earlier tool results.
+- The last step offers no tools, so the LLM must answer with what it found (T7b).
 - Tool errors, bad JSON and blocked calls go back to the LLM as data, so it can fix the call. Only the step cap ends a stuck turn.
 - Gemini accepts the OpenAI chat format, so the LLM call is one stdlib POST, with no SDK to explain.
-- The LLM and the tools are passed in as functions, so 20 agent tests run with a scripted LLM and fake tools: no network, no cost, under a second.
+- The LLM and the tools are passed in as functions, so the agent tests run with a scripted LLM and fake tools: no network, no cost, under a second.
 
 **What breaks it.**
 - A model that writes its question as plain text instead of calling `ask_user`. That still works for the user, but the one-question limit is not counted. The eval transcripts will show how often this happens.
@@ -208,9 +216,9 @@ Intent 5, "order 10 paneer biryanis for the office":
 - Gemini's free limits (15 calls a minute, 500 a day): `llm.py` tries three times, then fails, and the eval counts that intent as failed.
 - The model writing a tool call as plain text, reported on Google's forum for `gemini-3.5-flash-lite`. Nothing is ordered, because no tool ran, but the reply looks odd.
 
-**Where AI wrote it.** Claude (team) wrote the loop, the Gemini call, the MCP client, the page and 32 tests. Checks:
+**Where AI wrote it.** Claude (team) wrote the loop, the Gemini call, the MCP client, the page and 32 tests. Claude (lead) fixed T7a, T7b and T7c on 25 Dec, with one test each. Checks:
 - Codex's review (22 Dec) found four real bugs: a "no" did not cancel the approval, a question did not stop other calls in the same step, `[]` as arguments crashed the loop, and a failed cart refresh ended the turn. All four tests failed on the old code, and codex's own four tests pass on the new code (23 Dec).
-- Turning the yes gate off made 8 of the 20 agent tests fail. Removing the second yes made 3 fail.
+- Turning the yes gate off made 8 of the 20 agent tests of 23 Dec fail. Removing the second yes made 3 fail.
 - On 23 Dec Arka asked for the least code that passes. The first version was correct but too long: the MCP SDK with a background thread, two ways to call Gemini, and an extra `view_cart` after each cart change. The gate did not change.
 - A test caught that `json.dumps` sent "₹" as `\u20b9`. Fixed with `ensure_ascii=False`.
 - The Gemini endpoint and model come from Google's docs, not from memory. The first live test (23 Dec, three messages, 9 calls) placed one order, and all six tool calls were real.

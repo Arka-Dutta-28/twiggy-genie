@@ -25,8 +25,8 @@
 - Latency = wall time per intent; mean and p95 over N.
 - Cost = input and output tokens times the price per million.
 **Why this way.** Dropping a timeout makes success look better than it is, so nothing is dropped. Genie runs in the eval's own process, built the way `genie/web.py` builds it, so the eval sees every tool call and counts every token. The tools still go over the real `/mcp`.
-**The limits on a run.** LLM calls start at least 4.5 seconds apart (D12), and that wait is not in the latency. `paced()` holds both that gap and the 200-call cap.
-**Limits to say out loud.** The scripted user is simple (at most 4 turns). The grader does not judge what Genie says: a false reason for a refusal, or a swap of the restaurant without a word, still passes. So every transcript is read after a run (Claude read the 25 of run 2). The script said 23 of 25, and reading made it 22. `ORDERABLE` is a hand list made from a dataset query, written in DECISIONS.md.
+**The limits on a run.** LLM calls start at least 4.5 seconds apart (D12), and that wait is not in the latency. `paced()` holds both that gap and the call cap (`--max-calls`, 200 by default, 250 on 25 Dec).
+**Limits to say out loud.** The scripted user is simple (at most 4 turns). The grader does not judge what Genie says: a false reason for a refusal, or a swap of the restaurant without a word, still passes. So every transcript is read after a run (Claude read the 25 of each run). On 23 Dec the script said 23 of 25, and reading made it 22. On 25 Dec, after three fixes in Genie, the script said 24, and reading made it 23. `ORDERABLE` is a hand list made from a dataset query, written in DECISIONS.md.
 **AI and checking.** Claude (pro) wrote it. Checked by 23 tests. Most use scripted Genie streams: a crash in the middle of a turn, the call cap, a timeout row in the denominators. One grades the 25 real transcripts of 23 Dec again. One checks that the grader's own allergen and diet rule agrees with the guardrail on all 3,000 dishes. Nine rules were broken on purpose, one at a time, and a test failed each time.
 
 ## db/schema.sql, db/seed.py (T1)
@@ -73,7 +73,8 @@
 3. No tool calls: that is the final answer. Stop.
 4. Tool calls: run each one. Bad JSON, arguments that are not an object, or a crash becomes `{"error": ...}`. That goes back to the LLM as data, and the loop keeps going.
 5. Store the calls and their results together, then go back to step 2. Together, because the LLM API rejects a call without a result, and a closed tab can cut a turn off in the middle.
-6. If the step cap is hit, the fallback reply comes **after** the loop. In Round 1 my exit sat inside the loop, so it stopped after one tool round and never fed results back. Here the only early exits are a final answer and a question.
+6. The last of the 8 steps offers no tools and tells the LLM to answer with what it found. So a long search ends in an answer, not in a give-up (T7b, 25 Dec).
+7. If the step cap is still hit, the fallback reply comes **after** the loop. The loop's only early exits are a final answer and a question.
 
 **Ask versus act (the walkthrough asks this).**
 - *Act* when the request plus the profile is enough to search. A dish, cuisine, mood or constraint counts. Diet, allergens, city and budget come from the profile, so Genie never asks for them. Quantity defaults to 1, and the pick defaults to the best rated dish.
@@ -88,7 +89,7 @@
 
 A message that is not a yes ("no", "what's the ETA?") drops the preview at the start of the turn, so a later yes to some other question fails check 1. If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and must ask again. The server checks the confirmation id as well (T4). It cannot know whether a human said yes, so only Genie can check that.
 
-**Second yes above ₹2,000.** A preview is big when the server sends `needs_reconfirm` or the total is above 2000. The first yes to a big preview is blocked, and the LLM is told to repeat the total and ask again. A yes in a later turn passes, and only then does the gate add `confirm_large_order: true`. It strips that flag from whatever the LLM sends, so the LLM can never skip the second yes.
+**Second yes above ₹2,000.** A preview is big when the server sends `needs_reconfirm` or the total is above 2000. On the first yes to a big preview, `run_turn` stores the yes and asks for the second one itself, with the total. The LLM does not run in that turn. On the next yes the LLM calls `place_order`, and only then does the gate add `confirm_large_order: true`. It strips that flag from whatever the LLM sends, so the LLM can never skip the second yes. Before 25 Dec the LLM asked for the second yes, and the user sometimes had to say it three times (T7a).
 
 **Why this way.** Gemini accepts the OpenAI chat format, so the LLM call is one thin POST. The LLM and the tools are plain functions passed in, so the tests need no network and cost nothing.
 
@@ -96,7 +97,7 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 - An LLM that writes its question as plain text and does not call `ask_user` skips the one-question count. The evals will show how often.
 - The yes pattern is strict on purpose, so "sure, place it" is not a yes. Genie then asks once more. This is safe, and we can widen it if the evals show it annoys users.
 
-**Where AI wrote it and how it was checked.** Claude (team). Codex's review found four real bugs on 22 Dec, now fixed and tested. There are 20 agent tests (`python3 -m unittest tests.test_agent -v`). The fake tools in them place any order they are asked to, so only the gate can stop one. I switched the gate off and 8 tests failed; without the second yes, 3 failed.
+**Where AI wrote it and how it was checked.** Claude (team). Codex's review found four real bugs on 22 Dec, now fixed and tested. The fake tools in the agent tests (`python3 -m unittest tests.test_agent -v`) place any order they are asked to, so only the gate can stop one. On 23 Dec the gate was switched off, and 8 tests failed; without the second yes, 3 failed. On 25 Dec Claude (lead) fixed T7a, T7b and T7c, with one test each that failed first. The T7c test proves only that the rule is in the prompt. The eval shows if the model obeys it.
 
 ## genie/llm.py: the Gemini call (M4, M6)
 
