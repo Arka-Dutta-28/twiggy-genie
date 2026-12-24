@@ -29,6 +29,7 @@ class Gemini(unittest.TestCase):
         out = self.ask(stream({**delta(content="Hel"), "usage": {"prompt_tokens": 10, "completion_tokens": 1, "total_tokens": 48}},
                               {**delta(content="lo"), "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 50}}), meter=meter)
         self.assertEqual(out, ["Hel", "lo", {"role": "assistant", "content": "Hello"}])
+        self.assertNotIn("tools", json.loads(self.post.call_args[0][0].data))  # none offered, so no empty list
         self.assertEqual(meter, {"calls": 1, "in": 10, "out": 40})
 
     def test_tool_calls_keep_the_signature_and_their_own_arguments(self):

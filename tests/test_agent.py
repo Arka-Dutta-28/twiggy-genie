@@ -83,6 +83,14 @@ class Loop(Base):
         self.assertEqual(len(llm.seen), 3)
         self.assertEqual(ev[-1]["reason"], "step_cap")
 
+    def test_last_step_gets_no_tools_so_the_model_answers(self):
+        """T7b: eight empty searches used to end in "I could not finish that"."""
+        search = [{"type": "function", "function": {"name": "search_restaurants"}}]
+        llm = lambda messages, tools: use(call("search_restaurants")) if tools else say("No dessert here.")
+        ev = list(run_turn(self.s, "a dessert", llm, self.tools, search))
+        self.assertEqual(sum(e["type"] == "tool_call" for e in ev), 7)
+        self.assertEqual((ev[-1]["text"], ev[-1]["reason"]), ("No dessert here.", "answer"))
+
     def test_bad_json_and_a_crashing_tool_are_fed_back(self):
         def crash(name, args):
             raise ConnectionError("no network")

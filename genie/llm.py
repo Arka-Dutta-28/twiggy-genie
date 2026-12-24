@@ -15,7 +15,7 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 def llm(messages, tools, meter=None):
     """Yields the reply's text in pieces as it arrives, then the whole message (a dict).
     meter, if given, counts calls and tokens for the eval (M6)."""
-    body = {"model": MODEL, "messages": messages, "tools": tools,
+    body = {"model": MODEL, "messages": messages, **({"tools": tools} if tools else {}),
             "stream": True, "stream_options": {"include_usage": True}}
     req = urllib.request.Request(URL, json.dumps(body).encode(), {
         "Content-Type": "application/json", "Authorization": f"Bearer {os.environ['GEMINI_API_KEY']}"})
