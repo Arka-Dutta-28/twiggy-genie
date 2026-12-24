@@ -46,6 +46,8 @@ class FakeTools:
         if name == "preview_order":
             self.previews += 1
             cart["confirmation_id"] = f"cnf_{self.previews}"
+        elif name == "place_order":
+            cart |= {"order_id": "O1", "restaurant_name": "Dosa Point 1", "eta_minutes": 31}
         return cart
 
 
@@ -140,10 +142,14 @@ class YesGate(Base):
         self.turn("yes", llm)
         self.assertIn("No current preview", llm.seen[1][-1]["content"])
 
-    def test_yes_after_preview_places_the_order(self):
+    def test_yes_after_preview_places_the_order_and_the_code_writes_the_receipt(self):
+        """T7f: after a real order, the model's whole reply was once the word "Order"."""
         self.preview()
-        self.turn("Yes!", ScriptedLLM(place_with_preview_id, say("Placed.")))
+        ev = self.turn("Yes!", ScriptedLLM(place_with_preview_id, say("Order")))
         self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1"}])
+        for fact in ("O1", "Dosa Point 1", "₹343", "31 minutes"):
+            self.assertIn(fact, ev[-1]["text"])
+        self.assertEqual(self.s.messages[-1], say(ev[-1]["text"]))  # the model reads it in the next turn
 
     def test_a_yes_counts_only_for_the_preview_the_user_saw(self):
         made_up = use(call("place_order", confirmation_id="cnf_9", confirm_large_order=True))

@@ -98,9 +98,11 @@ class Chat(unittest.TestCase):
         self.assertEqual(ev[1]["result"]["total"], 343)  # the page draws the cart from this
         self.assertTrue(ev[-1]["awaiting_yes"])
         self.assertEqual(self.orders(), [])
-        ev = self.say("yes", place, "Ordered.")
+        ev = self.say("yes", place)  # one LLM call: the code writes the receipt
         self.assertFalse(ev[-1]["awaiting_yes"])
-        self.assertEqual([o["total"] for o in self.orders()], [343])
+        order, = self.orders()
+        self.assertEqual(order["total"], 343)
+        self.assertIn(f"Order {order['order_id']} is placed with {order['restaurant_name']}", ev[-1]["text"])
 
     def test_allergen_is_refused_and_the_llm_reads_why(self):
         ev = self.say("lemon rice", use("add_to_cart", dish_id=LEMON_RICE), "That has peanut.")

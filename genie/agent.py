@@ -184,6 +184,15 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
             step.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, ensure_ascii=False)})
         session.messages += step
 
+        if name == "place_order" and "error" not in result:
+            # The code writes the receipt from the server's result: the model's whole reply was once "Order".
+            # The user's message was only a yes, so nothing else waits for an answer.
+            text = (f"Order {result['order_id']} is placed with {result['restaurant_name']}. The total is "
+                    f"₹{result['total']:,}. It should arrive in about {result['eta_minutes']} minutes.")
+            session.messages.append({"role": "assistant", "content": text})
+            yield {"type": "final", "text": text, "reason": "answer"}
+            return
+
         if question:
             session.messages.append({"role": "assistant", "content": question})
             session.asked_last_turn = True
