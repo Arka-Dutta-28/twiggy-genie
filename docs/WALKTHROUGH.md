@@ -76,7 +76,7 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 - The scripted user is simple: at most 4 turns, and one fixed answer to a question.
 - The grader does not judge what Genie says, so every transcript is read after a run (Claude read these 25). Two things from run 2 that it cannot see:
   - A swap without a word. Intent 6 asks for "Spice House 7", which does not exist. Genie previewed Spice Kitchen 79 and did not say so. That is a failure too, so 22 of 25.
-  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hides it: `search_restaurants` leaves out forbidden dishes and does not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy.
+  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hides it: `search_restaurants` leaves out forbidden dishes and does not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy. Fixed on 24 Dec: the search answer now has `hidden_by_profile`, the number of dishes that the profile hides (85 here).
 - `ORDERABLE` is a hand list made from a dataset query (DECISIONS.md, "Dataset facts").
 
 **Where AI wrote it.** Claude (pro) wrote the script and 23 tests. Found by reading Genie's code against the grader, and fixed before the full run: a reply that gives up counted as a success on refusal intents, a crash in the middle of a turn lost that turn's tool calls, and the call cap was checked only between intents. Each fix has a test that fails without it.
