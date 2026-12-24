@@ -112,11 +112,12 @@ class Loop(Base):
 
 
 class Prompt(Base):
-    def test_model_is_told_to_name_what_is_missing(self):
-        """T7c. This proves only that the rule reaches the model; the eval shows if the model obeys."""
+    def test_model_is_told_what_to_say_when_the_named_food_is_missing(self):
+        """T7c, T7e, T7g. This proves only that the rules reach the model; the eval shows if the model obeys."""
         llm = ScriptedLLM(say("ok"))
         self.turn("order from a place that is not there", llm)
-        self.assertIn("is not there, say that first", llm.seen[0][0]["content"])
+        for rule in ("say so first", "name the diet and every allergy", "end with one question", "that a tool returned"):
+            self.assertIn(rule, llm.seen[0][0]["content"])
 
 
 class YesGate(Base):
