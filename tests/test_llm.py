@@ -20,9 +20,9 @@ def delta(**d):
 @mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test"})
 @mock.patch("genie.llm.time.sleep", mock.Mock())
 class Gemini(unittest.TestCase):
-    def ask(self, *replies, meter=None):
+    def ask(self, *replies, meter=None, tools=()):
         with mock.patch("genie.llm.urllib.request.urlopen", side_effect=replies) as self.post:
-            return list(llm([{"role": "user", "content": "hi"}], [], meter))
+            return list(llm([{"role": "user", "content": "hi"}], list(tools), meter))
 
     def test_text_comes_in_pieces_and_tokens_count_once_with_thinking(self):
         meter = {"calls": 0, "in": 0, "out": 0}
@@ -30,6 +30,8 @@ class Gemini(unittest.TestCase):
                               {**delta(content="lo"), "usage": {"prompt_tokens": 10, "completion_tokens": 3, "total_tokens": 50}}), meter=meter)
         self.assertEqual(out, ["Hel", "lo", {"role": "assistant", "content": "Hello"}])
         self.assertNotIn("tools", json.loads(self.post.call_args[0][0].data))  # none offered, so no empty list
+        self.ask(stream(delta(content="Hi")), tools=[{"type": "function"}])
+        self.assertEqual(json.loads(self.post.call_args[0][0].data)["tools"], [{"type": "function"}])
         self.assertEqual(meter, {"calls": 1, "in": 10, "out": 40})
 
     def test_tool_calls_keep_the_signature_and_their_own_arguments(self):

@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from genie.agent import Session, run_turn
+from genie.agent import Session, _place_order_gate, run_turn
 
 
 def call(name, raw=None, **args):
@@ -86,9 +86,10 @@ class Loop(Base):
     def test_last_step_gets_no_tools_so_the_model_answers(self):
         """T7b: eight empty searches used to end in "I could not finish that"."""
         search = [{"type": "function", "function": {"name": "search_restaurants"}}]
-        llm = lambda messages, tools: use(call("search_restaurants")) if tools else say("No dessert here.")
+        llm = ScriptedLLM(*[use(call("search_restaurants"))] * 7, say("No dessert here."))
         ev = list(run_turn(self.s, "a dessert", llm, self.tools, search))
-        self.assertEqual(sum(e["type"] == "tool_call" for e in ev), 7)
+        self.assertEqual([len(names) for names in llm.offered], [2] * 7 + [0])  # the search and ask_user, then nothing
+        self.assertIn("no more tool calls", llm.seen[-1][0]["content"])
         self.assertEqual((ev[-1]["text"], ev[-1]["reason"]), ("No dessert here.", "answer"))
 
     def test_bad_json_and_a_crashing_tool_are_fed_back(self):
@@ -144,6 +145,21 @@ class YesGate(Base):
         self.turn("Yes!", ScriptedLLM(place_with_preview_id, say("Placed.")))
         self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1"}])
 
+    def test_a_yes_counts_only_for_the_preview_the_user_saw(self):
+        made_up = use(call("place_order", confirmation_id="cnf_9", confirm_large_order=True))
+        for quantity in (1, 7):  # ₹343, and ₹2,401 with its two yeses
+            for sneak, reason in (([use(call("preview_order")), place_with_preview_id], "has not seen this preview"),
+                                  ([use(call("add_to_cart", quantity=9)), place_with_preview_id], "No current preview"),
+                                  ([made_up], "the latest preview_order")):
+                self.setUp()
+                self.turn("dosa", ScriptedLLM(use(call("add_to_cart", quantity=quantity)), use(call("preview_order")), say("Yes?")))
+                if quantity == 7:
+                    self.turn("yes", ScriptedLLM())
+                llm = ScriptedLLM(*sneak, say("?"))
+                self.turn("yes", llm)
+                self.assertIn(reason, llm.seen[-1][-1]["content"])
+                self.assertEqual(self.tools.orders, [])
+
     def test_cart_edit_after_preview_needs_a_new_preview(self):
         self.preview()
         self.turn("make it two", ScriptedLLM(use(call("add_to_cart", dish_id="D0001", quantity=2)), say("Two now.")))
@@ -165,8 +181,20 @@ class LargeOrder(Base):
         ev = self.turn("yes", llm)
         self.assertEqual((llm.seen, self.tools.orders), ([], []))
         self.assertIn("₹2,401", ev[-1]["text"])
+        self.assertEqual(self.s.messages[-1], say(ev[-1]["text"]))
         self.turn("yes", llm)
         self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1", "confirm_large_order": True}])
+
+    def test_the_gate_sets_the_flag_only_after_a_first_yes(self):
+        """Without the flag the server refuses (test_contract), so this holds even if run_turn's own check breaks."""
+        self.preview_big()
+        self.s.turn += 1
+        for first_yes, sent in ((None, {"confirmation_id": "cnf_1"}),
+                                (1, {"confirmation_id": "cnf_1", "confirm_large_order": True})):
+            self.s.preview["first_yes_turn"] = first_yes
+            args = {"confirmation_id": "cnf_1", "confirm_large_order": True}  # the model sends the flag itself
+            self.assertIsNone(_place_order_gate(self.s, args, "yes"))
+            self.assertEqual(args, sent)
 
     def test_small_order_never_sends_the_flag(self):
         self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), use(call("preview_order")), say("Yes?")))
