@@ -49,7 +49,7 @@ Ask or act:
 Ordering:
 - Before ordering, call preview_order and show the user the lines, the total and the ETA, then ask them to reply yes.
 - Every time the user replies yes to a preview, call place_order with its confirmation_id.
-- Above ₹2,000 the first yes is blocked: tell the user the total and ask for yes once more. The next yes places the order.
+- Above ₹2,000 the app itself asks for a second yes. You do not ask for it.
 - If the user changes the cart after a preview, preview again.
 
 Write short plain text, no Markdown: the page shows your words exactly as written.
@@ -77,11 +77,7 @@ def _place_order_gate(session: Session, args: dict, user_text: str) -> str | Non
     if args.get("confirmation_id") != p["confirmation_id"]:
         return "Use the confirmation_id from the latest preview_order."
     args.pop("confirm_large_order", None)  # only this code sets the flag, never the LLM
-    if p["big"]:
-        if p["first_yes_turn"] is None:
-            p["first_yes_turn"] = session.turn
-        if p["first_yes_turn"] == session.turn:
-            return f"The total is ₹{p['total']}, above ₹2,000. Tell the user the total and ask them to reply yes once more."
+    if p["big"] and p["first_yes_turn"]:  # run_turn took the first yes; without the flag the server refuses
         args["confirm_large_order"] = True
     return None
 
@@ -134,6 +130,14 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
         # Any reply that is not a yes ("no", "what's the ETA?") ends the pending approval, so a later
         # yes to some other question can never place the order. The LLM must preview again.
         session.preview = None
+    elif (p := session.preview) and p["big"] and p["first_yes_turn"] is None:
+        # The code counts the first yes and asks for the second. The LLM is not called: it once asked by
+        # itself, so the gate missed that yes and the user had to say it three times.
+        p["first_yes_turn"] = session.turn
+        text = f"The total is ₹{p['total']:,}, which is above ₹2,000. Please reply yes once more to place the order."
+        session.messages.append({"role": "assistant", "content": text})
+        yield {"type": "final", "text": text, "reason": "answer"}
+        return
     can_ask = not session.asked_last_turn
     session.asked_last_turn = False
     offered = tools + ([ASK_TOOL] if can_ask else [])

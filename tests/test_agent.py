@@ -142,23 +142,15 @@ class LargeOrder(Base):
     def preview_big(self):
         self.turn("7 dosas", ScriptedLLM(use(call("add_to_cart", dish_id="D0001", quantity=7)), use(call("preview_order")), say("₹2,401. Yes?")))
 
-    def test_first_yes_is_blocked_second_yes_places(self):
+    def test_code_asks_for_the_second_yes_and_the_second_yes_places(self):
+        """T7a: the model does not run on the first yes, so it can neither order nor miscount the yeses."""
         self.preview_big()
-        llm = ScriptedLLM(place_with_preview_id, say("₹2,401, above ₹2,000. Reply yes once more."))
+        llm = ScriptedLLM(place_with_preview_id, say("Placed."))
+        ev = self.turn("yes", llm)
+        self.assertEqual((llm.seen, self.tools.orders), ([], []))
+        self.assertIn("₹2,401", ev[-1]["text"])
         self.turn("yes", llm)
-        self.assertIn("above ₹2,000", llm.seen[1][-1]["content"])
-        self.assertEqual(self.tools.orders, [])
-        self.turn("yes", ScriptedLLM(place_with_preview_id, say("Placed.")))
         self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1", "confirm_large_order": True}])
-
-    def test_llm_cannot_set_the_flag_or_retry_in_the_same_turn(self):
-        self.preview_big()
-        sneak = lambda m: use(call("place_order", confirmation_id=last_preview_id(m), confirm_large_order=True))
-        llm = ScriptedLLM(sneak, sneak, say("?"))
-        self.turn("yes", llm)
-        self.assertIn("above ₹2,000", llm.seen[1][-1]["content"])
-        self.assertIn("above ₹2,000", llm.seen[2][-1]["content"])
-        self.assertEqual(self.tools.orders, [])
 
     def test_small_order_never_sends_the_flag(self):
         self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), use(call("preview_order")), say("Yes?")))
