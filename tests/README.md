@@ -4,14 +4,13 @@ The assertions come from BRIEF.md (M1 to M5) and the confirmation rules in AGENT
 
 ## Run
 
-Use Python 3. Install the test dependency if needed.
+Use Python 3 with the project dependencies from `requirements.txt`.
 
 ```sh
-python3 -m pip install -r tests/requirements.txt
 python3 -m unittest discover -s tests -v
 ```
 
-The second command runs local client checks and skips live suites unless configured. A skip does not count as a live pass.
+The command runs local client checks and skips live suites unless configured. A skip does not count as a live pass.
 
 The supplied `fixture.example.json` uses the frozen schema and actual Bengaluru catalogue dishes. The confirmation TTL is five minutes and the lifecycle runs in real minutes. The poll interval is shorter than the shortest status step. Keep fixtures free of tokens and personal data.
 
@@ -49,4 +48,6 @@ Record the exact command, tested deployment commit, date, pass count, failures a
 - Use MCP Inspector's Streamable HTTP connection with `/mcp` and a fresh bearer from `/api/eval/token`. Check discovery, cart and preview, refuse missing confirmation, then place and track a simulated order. Use a separate bearer to check isolation. Keep the bearer out of screenshots and logs.
 - File a TASKS.md row for each reproduced bug, linking to its failing test and the tested commit.
 
-On 23 Dec the local server at `http://127.0.0.1:8077` passed all 17 contract checks. `python3 -m unittest tests.test_contract.OrderingTests -v` ran the original 13 ordering tests in 2414.851 seconds. `python3 -m unittest tests.test_contract.ProtocolTests tests.test_contract.OrderingTests.test_exactly_2000_requires_only_normal_confirmation -v` passed the three protocol tests and the added boundary case. Both used the Bengaluru fixture and the environment variables shown above. Test bindings and added boundary assertion are in 7587142. The hidden run and Inspector check await the public deployment.
+On 23 Dec the local server at `http://127.0.0.1:8077` passed all 17 contract checks. `python3 -m unittest tests.test_contract.OrderingTests -v` ran the original 13 ordering tests in 2414.851 seconds. `python3 -m unittest tests.test_contract.ProtocolTests tests.test_contract.OrderingTests.test_exactly_2000_requires_only_normal_confirmation -v` passed the three protocol tests and the added boundary case. Both used the Bengaluru fixture and the environment variables shown above. Test bindings and added boundary assertion are in 7587142.
+
+On 23 Dec build `ff39af8` at `https://twiggy-genie-ten-zeta.vercel.app` passed 17/17 live contract tests (2470.938 seconds), 15/15 frozen hidden cases (45.773 seconds), and 11/11 MCP Inspector 2.13.0 checks. Zero failures, errors or skips. The fixture SHA-256 matched before and after the hidden run. See TASKS.md for the commands and Inspector steps. Zero Gemini calls.

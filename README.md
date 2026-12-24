@@ -51,7 +51,7 @@ To connect MCP Inspector, run `npx @modelcontextprotocol/inspector`. Select Stre
 |---|---|---|---|
 | M1 Auth and profile | works | `app/auth.py`, `app/main.py` | Sign-up on the page, login, 401 for a wrong password, 404 for the order of another user |
 | M2 Commerce API | works | `app/commerce.py` | Search by price, spice and ETA, then menu, cart, order and order status |
-| M3 MCP server | works | `app/mcp_server.py` | The official Python SDK client sees eight tools with input and output schemas. A made-up confirmation id fails. MCP Inspector is the next check |
+| M3 MCP server | works live | `app/mcp_server.py` | Eight tools with typed schemas, confirmation refusals and per-user isolation verified with MCP Inspector 2.13.0 (11/11 checks) and the live contract suite (17/17) on build ff39af8 |
 | M4 Genie agent | works | `genie/agent.py`, `genie/llm.py` | The brief's example, "make it two", a preview each time, and an order only after "yes" |
 | M5 Guardrails | works | `app/guardrails.py`, `genie/agent.py` | A peanut dish fails for a peanut allergy. The server removes and flags injected text. Automatic tests check the second yes above ₹2,000 |
 | M6 Evals | works | `evals/run_evals.py` | 25 intents on 23 Dec: 23 pass, 0 constraint violations. See [Evals](#evals) |
