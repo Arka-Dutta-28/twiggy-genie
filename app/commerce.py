@@ -89,7 +89,7 @@ def search_restaurants(user, query=None, cuisine=None, veg=None, max_price=None,
               WHERE r.city = %s AND r.is_open"""]
     args = [user["city"]]
     for cond, value in (("lower(r.cuisine) = lower(%s)", cuisine), ("d.price <= %s", max_price),
-                        ("r.rating >= %s", min_rating), ("d.spice_level >= %s", min_spice),
+                        ("r.rating >= %s::real", min_rating), ("d.spice_level >= %s", min_spice),
                         ("d.spice_level <= %s", max_spice)):
         if value is not None:
             sql.append(f"AND {cond}")

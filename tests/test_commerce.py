@@ -98,6 +98,12 @@ class Catalogue(unittest.TestCase):
                 self.assertLessEqual(d["price"], 300)
                 self.assertLessEqual(d["eta_minutes"], 40)
 
+    def test_min_rating_includes_exactly_that_rating(self):
+        """A rating is a 4-byte float, so 4.7 is stored a little below 4.7, and the filter lost R001."""
+        found = commerce.search_restaurants(make_user(), min_rating=4.7, limit=20)["restaurants"]
+        self.assertIn("R001", [r["id"] for r in found])
+        self.assertTrue(all(r["rating"] >= 4.7 for r in found))
+
     def test_search_counts_what_the_profile_hides(self):
         """Pune has 85 open veg Chinese dishes, all with soy. An empty answer must show that they exist (T7d)."""
         def search(user, **filters):

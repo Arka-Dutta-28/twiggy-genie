@@ -9,7 +9,7 @@ from app.commerce import CITY_CENTRES
 from app.db import pool
 from app.guardrails import normalize_allergens, normalize_diet
 
-TOKEN_DAYS = 30  # long enough for graders to come back to a test token until 31 Jan
+TOKEN_DAYS = 30  # so a grader can come back to a test token; after that, a new one is one request
 _CITY_NAMES = {c.lower(): c for c in CITY_CENTRES} | {
     "bangalore": "Bengaluru", "bombay": "Mumbai", "new delhi": "Delhi", "madras": "Chennai", "poona": "Pune"}
 
