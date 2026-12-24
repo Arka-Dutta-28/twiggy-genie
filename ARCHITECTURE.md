@@ -150,7 +150,7 @@ The tool names, `/mcp`, the bearer token and `POST /api/eval/token` come from th
 
 | Tool | Input | Output | Refuses when |
 |---|---|---|---|
-| `search_restaurants` | all optional: `query` (str: dish name, cuisine or restaurant name), `cuisine` (str), `veg` (bool), `max_price` (int, per dish), `min_rating` (float, restaurant), `max_eta_minutes` (int), `min_spice`, `max_spice` (int 0 to 5; 0 is not spicy), `limit` (int, default 10, max 20) | `city`, `restaurants` [`id, name, cuisine, rating, price_band, open_hours, eta_minutes, description, dishes`] | never; an empty list is an answer |
+| `search_restaurants` | all optional: `query` (str: dish name, cuisine or restaurant name), `cuisine` (str), `veg` (bool), `max_price` (int, per dish), `min_rating` (float, restaurant), `max_eta_minutes` (int), `min_spice`, `max_spice` (int 0 to 5; 0 is not spicy), `limit` (int, default 10, max 20) | `city`, `hidden_by_profile` (int), `restaurants` [`id, name, cuisine, rating, price_band, open_hours, eta_minutes, description, dishes`] | never; an empty list is an answer |
 | `get_menu` | `restaurant_id` (str) | `restaurant` {`id, name, city, cuisine, rating, price_band, open_hours, is_open, description`}, `dishes` [Dish + `allowed, blocked_reasons`] | unknown restaurant |
 | `add_to_cart` | `dish_id` (str), `quantity` (int 0 to 20, default 1) | Cart | unknown dish; restaurant closed; dish breaks the user's diet or allergens; cart holds another restaurant's dishes |
 | `view_cart` | none | Cart | never |
@@ -161,7 +161,7 @@ The tool names, `/mcp`, the bearer token and `POST /api/eval/token` come from th
 
 **`add_to_cart` quantity rule (Arka, 22 Dec):** `quantity` is the new total for that dish's line, not an amount to add. `0` removes the line. So "make it two" is `add_to_cart(dish_id, 2)`, and calling `add_to_cart(D0001)` twice leaves one.
 
-**Search:** the city is the user's profile city. Only open restaurants are returned, and only dishes the user's diet and allergens allow. A restaurant appears when at least one of its dishes passes every filter; `dishes` lists those (best rated first, at most 5), and the restaurant's `eta_minutes` is the fastest of them.
+**Search:** the city is the user's profile city. Only open restaurants are returned, and only dishes the user's diet and allergens allow. A restaurant appears when at least one of its dishes passes every filter; `dishes` lists those (best rated first, at most 5), and the restaurant's `eta_minutes` is the fastest of them. `hidden_by_profile` (added 24 Dec) counts the dishes that pass every filter but break the user's diet or allergens. So a client can give the true reason for an empty list.
 
 **ETA** = the longest `prep_minutes` among the dishes + travel time. Travel = straight-line (haversine) distance from the restaurant to the user at 20 km/h, rounded up to whole minutes. The user's location is the centre of their city. One function computes it for filters, menus, the cart and orders.
 

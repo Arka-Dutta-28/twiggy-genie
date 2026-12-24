@@ -102,13 +102,14 @@ def search_restaurants(user, query=None, cuisine=None, veg=None, max_price=None,
     with pool.connection() as conn:
         rows = conn.execute(" ".join(sql), args).fetchall()
 
-    found = {}
+    found, hidden = {}, 0
     for row in rows:
-        if dish_violations(user, row):
-            continue
         travel = travel_minutes(user["city"], row["lat"], row["lng"])
         dish = _dish(row, travel)
         if max_eta_minutes is not None and dish["eta_minutes"] > max_eta_minutes:
+            continue
+        if dish_violations(user, row):
+            hidden += 1  # counted, so a client can say "your allergy rules these out", not "there are none"
             continue
         r = found.setdefault(row["restaurant_id"], {
             "id": row["restaurant_id"], "name": row["r_name"], "cuisine": row["cuisine"],
@@ -119,7 +120,7 @@ def search_restaurants(user, query=None, cuisine=None, veg=None, max_price=None,
     restaurants = sorted(found.values(), key=lambda r: (-r["rating"], r["eta_minutes"]))
     for r in restaurants:
         r["dishes"] = sorted(r["dishes"], key=lambda d: -d["rating"])[:5]
-    return {"city": user["city"], "restaurants": restaurants[:max(1, min(limit, 20))]}
+    return {"city": user["city"], "hidden_by_profile": hidden, "restaurants": restaurants[:max(1, min(limit, 20))]}
 
 
 def get_menu(user, restaurant_id):

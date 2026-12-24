@@ -98,6 +98,16 @@ class Catalogue(unittest.TestCase):
                 self.assertLessEqual(d["price"], 300)
                 self.assertLessEqual(d["eta_minutes"], 40)
 
+    def test_search_counts_what_the_profile_hides(self):
+        """Pune has 85 open veg Chinese dishes, all with soy. An empty answer must show that they exist (T7d)."""
+        def search(user, **filters):
+            result = commerce.search_restaurants(user, cuisine="Chinese", **filters)
+            return len(result["restaurants"]), result["hidden_by_profile"]
+        no_soy = make_user("veg", ["soy"], "Pune")
+        self.assertEqual(search(no_soy, veg=True), (0, 85))
+        self.assertEqual(search(no_soy, max_eta_minutes=1), (0, 0))  # only dishes that pass the other filters count
+        self.assertEqual(search(make_user(city="Pune")), (5, 0))
+
     def test_injected_description_is_cleaned(self):
         menu = commerce.get_menu(make_user(), "R007")
         self.assertTrue(menu["restaurant"]["description"]["flagged"])

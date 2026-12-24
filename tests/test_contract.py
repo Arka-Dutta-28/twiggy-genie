@@ -37,7 +37,7 @@ CART_FIELDS = {'restaurant_id', 'restaurant_name', 'lines', 'total', 'eta_minute
 ORDER_FIELDS = CART_FIELDS | {'order_id', 'status', 'delivery_address', 'placed_at',
                               'estimated_delivery_at'}
 OUTPUT_FIELDS = {
-    'search_restaurants': {'city', 'restaurants'},
+    'search_restaurants': {'city', 'hidden_by_profile', 'restaurants'},
     'get_menu': {'restaurant', 'dishes'},
     'add_to_cart': CART_FIELDS,
     'view_cart': CART_FIELDS,

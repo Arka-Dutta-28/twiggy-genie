@@ -73,6 +73,7 @@ class RestaurantHit(BaseModel):
 
 class SearchResult(BaseModel):
     city: str
+    hidden_by_profile: int = Field(description="Dishes that match every filter but break the user's diet or allergens.")
     restaurants: list[RestaurantHit]
 
 
@@ -175,8 +176,9 @@ def search_restaurants(
     limit: Annotated[int, Field(ge=1, le=20)] = 10,
 ) -> SearchResult:
     """Find open restaurants in the user's city with dishes that match every filter. Only dishes the user's
-    diet and allergens allow are returned. An empty list means nothing matches: say so, or relax a filter
-    with the user's agreement."""
+    diet and allergens allow are returned; hidden_by_profile counts the matching dishes they rule out. If the
+    list is empty and that count is above 0, say that the diet or allergens rule them out, not that there are
+    none. If the count is 0, nothing matches: say so, or relax a filter with the user's agreement."""
     return SearchResult(**_run(commerce.search_restaurants, query, cuisine, veg, max_price, min_rating,
                                max_eta_minutes, min_spice, max_spice, limit))
 
