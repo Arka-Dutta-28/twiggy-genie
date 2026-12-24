@@ -126,6 +126,7 @@ erDiagram
 | One restaurant per cart | Several | One kitchen gives one ETA (D6) | The user must empty the cart to change the restaurant |
 
 **Known limits**
+- The code enforces the allergens and the diet in the profile. If the user writes an allergy only in the chat, only the model can avoid it. It did in 3 of 3 trials on 25 Dec, but that is not a rule. So an allergy belongs in the profile.
 - A user can order from another city. The ETA shows the distance (D8).
 - The user's location is the centre of their city, not their address (D7).
 - The filter for injected text is a list of patterns. It finds all 8 bad descriptions in the dataset and changes none of the other 112. A new style of text can pass it, but the confirmation id, the address and the open or closed check do not depend on text.

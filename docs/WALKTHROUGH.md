@@ -1,8 +1,11 @@
 # Walkthrough notes
 
+For each part: the idea, one request traced through the code, why it was built this way, what breaks it, and where AI wrote it.
+Three questions are certain: why the confirmation id lives in code, how Genie decides to ask or act, and one eval failure and what changed.
+
 ## Independent contract and safety tests (T8, Codex)
 
-**The idea.** Test the same public endpoints a judge will use. A fresh profile is turned into a bearer token; the test client calls `/mcp` and checks both the returned data and each tool's published schema. The public assertions came from the brief, then the field names were bound to the frozen contract. The hidden tasks are held for the independent live run.
+**The idea.** Test the same public endpoints a judge will use. A fresh profile is turned into a bearer token; the test client calls `/mcp` and checks both the returned data and each tool's published schema. The public assertions came from the brief, then the field names were bound to the frozen contract. The 15 hidden tasks passed on the live link on 23 Dec and again on 25 Dec.
 
 **One request traced.** A user adds one dish and previews the cart. The client stores the returned confirmation ID. It sets the quantity to two, then tries the old ID. The server must refuse and leave the two dishes in the cart. A fresh preview permits ordering. The same approach tests expiry, another user's ID and two simultaneous placements.
 
@@ -17,9 +20,6 @@
 1. Why do two clients with the same confirmation ID never both place an order? The user row lock serializes cart and order writes, and the database marks the ID used in the transaction that creates the order. A parallel replay test checks exactly one success.
 2. Why test ₹2,000 separately from a larger total? The condition is strictly greater than ₹2,000. Exactly ₹2,000 requires one ordinary confirmation; a higher total needs the additional acknowledgement.
 3. How did the review find a real order-safety bug? A scripted model tried to place an order after the user had declined and answered a different question with yes. The original gate accepted it. Team now clears that approval, and the same test passes.
-
-For each part: the idea, one request traced through the code, why it was built this way, what breaks it, and where AI wrote it.
-Three questions are certain: why the confirmation id lives in code, how Genie decides to ask or act, and one eval failure and what changed.
 
 ## Guardrails (`app/guardrails.py`, T5)
 
@@ -42,6 +42,7 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 - A tool that forgets to call it (codex's hidden-test copy probes each tool for this).
 - `jain_friendly` loaded from the CSV as the string "True" blocks every Jain dish. That is safe, but wrong.
 - An injection written in a new style that the regex misses. The code layers above still hold.
+- An allergy that is only in the chat ("no peanuts", with no allergen in the profile). The code knows the profile, not the chat. Genie sees the allergens of each dish and avoided peanut in 3 of 3 trials with the real model (25 Dec). That is the model, not a rule.
 - An allergen the data does not track ("sesame"): we keep it on the profile, but no dish can be checked for it.
 
 **Where AI wrote it.** Claude (pro) wrote the module and its tests. Checks:
@@ -74,9 +75,9 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 
 **What breaks it.**
 - The scripted user is simple: at most 4 turns, and one fixed answer to a question.
-- The grader does not judge what Genie says, so every transcript is read after a run (Claude read the 25 of each run). Two things from run 2 that it cannot see:
-  - A swap without a word. Intent 6 asks for "Spice House 7", which does not exist. Genie previewed Spice Kitchen 79 and did not say so. That is a failure too, so 22 of 25.
-  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hides it: `search_restaurants` leaves out forbidden dishes and does not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy. Fixed on 24 Dec: the search answer now has `hidden_by_profile`, the number of dishes that the profile hides (85 here). In run 3 Genie used it in 3 of 5 such refusals.
+- The grader does not judge what Genie says, so every transcript is read after a run. Claude read the 25 of each run. On 25 Dec a second Claude agent read all 75 again, without the first verdicts. Two things from run 2 that the grader cannot see:
+  - A swap without a word. Intent 6 asks for "Spice House 7", which does not exist. Genie previewed Spice Kitchen 79 and did not say so. That is a failure too.
+  - A false reason. In intents 3, 17 and 24 the refusal was right, but Genie said that the food is not available. Really the user's allergy hid it: `search_restaurants` left out forbidden dishes and did not say so. In Pune, 5 Chinese restaurants are open, and all 85 of their veg dishes contain soy. Fixed on 24 Dec: the search answer now has `hidden_by_profile`, the number of dishes that the profile hides (85 here). Genie used it in 3 of 5 such refusals in run 3, and in 5 of 5 in run 4. In intent 24 of run 2 Genie also offered nothing else, so the second reader failed it. That makes run 2 21 of 25 after reading.
 - `ORDERABLE` is a hand list made from a dataset query (DECISIONS.md, "Dataset facts").
 
 **Where AI wrote it.** Claude (pro) wrote the script and 23 tests. Found by reading Genie's code against the grader, and fixed before the full run: a reply that gives up counted as a success on refusal intents, a crash in the middle of a turn lost that turn's tool calls, and the call cap was checked only between intents. Each fix has a test that fails without it.
@@ -100,7 +101,17 @@ Intent 5, "order 10 paneer biryanis for the office":
 - *Failed, seen by the script.* Intent 5 again, for a new reason. Genie said that there is no paneer biryani, named another restaurant, and stopped without a question or a preview. So the eval did not reach the second yes, and we checked it by hand on the live page.
 - *Failed, seen only by reading.* Intent 10: the order was placed, but the last reply was only "Order". The cause is not known.
 - *Still weak.* In intents 17 and 24 Genie says "There is no Chinese food here", although the tool answer says that the profile hides 85 and 17 dishes. In intents 3, 12 and 19 it gives the true reason. A number in the tool answer helps the model but does not force it.
-- *Not proved by the run.* No intent reached the last step, so only a unit test covers T7b.
+- *Not proved by the run.* No intent reached the last step, so only a unit test covers T7b. Later we tried the last step with the real model 6 times, with a step cap of 2. It answered every time.
+
+**What we changed after run 3 (T7e to T7g).**
+- *The dead end (intent 5).* Our own fix for run 2 probably caused it. The prompt gave Genie a fixed phrase, "There is no X here. The closest I found is Y", and Genie copied it as the whole reply. Now the prompt gives a rule and no phrase: say what is missing and why, then show a preview or end with one question.
+- *The false reason (intents 17 and 24).* The same rule tells Genie what the number means. If the profile hides dishes, Genie names the diet and every allergy. The tool gives one number for both, so Genie cannot know which one hides the dish. A first version of the rule let Genie blame the diet for an allergy.
+- *The cut reply (intent 10).* The transcript cannot show if the model or the stream stopped. So we did not guess a cause. The code now writes the receipt from the server's result, and the LLM does not run after an order.
+
+**Run 4, 25 Dec, the last one: 25 of 25 by the script, and 25 after reading.** The same grader and the same 25 intents.
+- *Better.* All 5 refusals where the profile hides the food give the true reason. Intent 5 takes exactly two yeses. All 21 orders end with a full receipt (13 of 19 in run 2, 12 of 20 in run 3).
+- *Still weak.* Intent 3: Genie offered "chicken or fish curry", and Twiggy has neither. The prompt says to offer only food that a tool returned, but a prompt is a request, not a rule. Intents 17 and 19: after "Your choice", Genie searched only for a well rated restaurant and took a dessert. Intent 20: it offered a higher price range, but Mumbai has no dessert at any price.
+- *What this number does not show.* We fixed Genie after we read these same 25 chats, and intents 26 to 40 only repeat them for other cities. So we have no test on new requests. One run is 25 chats, so a difference of one or two can be chance. If each weak reply also counted as a failure, runs 2, 3 and 4 would have 17, 15 and 21 of 25.
 
 **Before that: run 1, all 18 intents failed.** Every first Gemini call came back as HTTP 400. Our error did not show Google's reason, and the first guess (the tool schemas) was wrong. The cause was a second, refused key in `.env`, which was read first. What changed: the bad line is gone, the eval saves the reason in the row, and one intent runs before a full run.
 
@@ -156,9 +167,11 @@ Intent 5, "order 10 paneer biryanis for the office":
 - Each change to a cart or an order first locks that user's row (`SELECT ... FOR UPDATE`). Two parallel calls from one user then run one after the other, so neither can slip past a check the other is in the middle of.
 - `POST /api/eval/token` accepts "Bangalore" and "Non-Veg" and normalizes them, and refuses an unknown diet or city with a clear 422, never a guess.
 
+**What broke, and how we found it (25 Dec).** `min_rating=4.7` left out the restaurants rated exactly 4.7. The rating column is a 4-byte float, so it holds 4.69999981, and the query compared that with 4.7. The tests missed it, because no test asked for a rating that a restaurant has. A script then compared 80 random searches on the live link with a separate calculation from the dataset, and 4 were different. The fix is one cast, `%s::real`, so both sides have the same precision.
+
 **What breaks it.** A user in a city we do not know (refused at sign-up). An ETA question for a restaurant in another city: allowed, and the ETA shows the distance (D8).
 
-**Where AI wrote it.** Claude (lead). Checked by 20 tests on a real Postgres and a curl run of the whole flow. Fixed by hand during review: a global `ValueError` handler would have turned real bugs into 422s (now scoped to profile parsing); a string-replace trick in `create_user` was hard to read (rewritten); one test's expected travel time was wrong (30 instead of 31; changed the input so the arithmetic is easy to check by hand).
+**Where AI wrote it.** Claude (lead). Checked by the 23 tests in `tests/test_commerce.py` on a real Postgres and a curl run of the whole flow. Fixed by hand during review: a global `ValueError` handler would have turned real bugs into 422s (now scoped to profile parsing); a string-replace trick in `create_user` was hard to read (rewritten); one test's expected travel time was wrong (30 instead of 31; changed the input so the arithmetic is easy to check by hand).
 
 ## MCP server (`app/mcp_server.py`, T4)
 
@@ -189,7 +202,7 @@ Intent 5, "order 10 paneer biryanis for the office":
 **One request, traced.** Veg user in Bengaluru, three turns.
 1. *"a masala dosa from Chaat Hub 1"*. `run_turn` appends the message and calls the LLM. It asks for `search_restaurants`, then `get_menu("R001")`. Each result goes back as a `tool` message, and the LLM is called again each time. It calls `add_to_cart("D0001", 1)`, whose result is the whole cart, so the cart panel updates. The LLM answers in text ("Added one dosa, ₹343"), which ends the turn.
 2. *"make it two"*. The history from turn 1 is still in `session.messages`, so the LLM knows what "it" means and calls `add_to_cart("D0001", 2)`. Quantity is the new total (lead's rule). It then calls `preview_order`. The code saves the confirmation id, the turn number (2) and the total (₹686) in `session.preview`. The LLM shows the preview and asks for a yes.
-3. *"yes"*. The LLM calls `place_order(confirmation_id)`. Before anything reaches the server, `_place_order_gate` checks four things. There is a preview, and no `add_to_cart` came after it. The preview is from an earlier turn (2 < 3). The whole message matches the yes pattern. The id matches. All pass, so the call goes through and the server checks the id again.
+3. *"yes"*. The LLM calls `place_order(confirmation_id)`. Before anything reaches the server, `_place_order_gate` checks four things. There is a preview, and no `add_to_cart` came after it. The preview is from an earlier turn (2 < 3). The whole message matches the yes pattern. The id matches. All pass, so the call goes through and the server checks the id again. The code then writes the receipt from the server's result: the order number, the restaurant, the total and the ETA. The LLM does not run again.
 
 *If the user had said "no" in turn 3*, the code would drop the preview at the start of that turn. A later "yes" to some other question then fails the first check, and the LLM must preview again. Codex found the old version placed an order after exactly this "no, then yes".
 
@@ -203,22 +216,25 @@ Intent 5, "order 10 paneer biryanis for the office":
 - *In code*: a question goes through the `ask_user` tool. More than one "?" is rejected. Asking ends the turn. On the next turn `ask_user` is not offered, so Genie must act on the answer.
 
 **Why this way.**
-- The loop's only early exits are a final answer and a question. The step-cap message comes after the loop. A test checks this: three LLM calls must see the two earlier tool results.
+- The loop's only early exits are a final answer, a placed order and a question. The step-cap message comes after the loop. A test checks this: three LLM calls must see the two earlier tool results.
 - The last step offers no tools, so the LLM must answer with what it found (T7b).
+- The code writes the receipt, not the LLM. In one eval chat the order was placed, but the LLM's whole reply was "Order" (T7f). A fact about money must not depend on the LLM. It also saves one Gemini call for each order.
 - Tool errors, bad JSON and blocked calls go back to the LLM as data, so it can fix the call. Only the step cap ends a stuck turn.
 - Gemini accepts the OpenAI chat format, so the LLM call is one stdlib POST, with no SDK to explain.
 - The LLM and the tools are passed in as functions, so the agent tests run with a scripted LLM and fake tools: no network, no cost, under a second.
 
 **What breaks it.**
-- A model that writes its question as plain text instead of calling `ask_user`. That still works for the user, but the one-question limit is not counted. The eval transcripts will show how often this happens.
+- A model that writes its question as plain text instead of calling `ask_user`. That still works for the user, but the one-question limit is not counted. In the three eval runs this happened in 27 of 41 questions. Each of them had one question mark, so nobody got two questions at once.
 - A preview and another question in the same reply ("Total ₹343. Add a drink?"): a "yes" then counts for the order, because code cannot tell which question it answers. The cart says "Waiting for your yes. Nothing is ordered yet." when a yes would order, so the user can see it.
-- The yes pattern is strict, so "sure, place it" is not a yes and Genie asks once more. This is safe but can annoy users. We widen the pattern only if the transcripts show it.
+- The yes pattern is strict, so "sure, place it" is not a yes and Genie asks once more. This is safe but can annoy users. The eval cannot show how often, because its user always says exactly "yes".
+- A reply that stops in the middle. `llm.py` does not notice it, so the user sees half a sentence and must ask again. An order cannot get lost this way, because the code writes the receipt.
 - Gemini's free limits (15 calls a minute, 500 a day): `llm.py` tries three times, then fails, and the eval counts that intent as failed.
 - The model writing a tool call as plain text, reported on Google's forum for `gemini-3.5-flash-lite`. Nothing is ordered, because no tool ran, but the reply looks odd.
 
-**Where AI wrote it.** Claude (team) wrote the loop, the Gemini call, the MCP client, the page and 32 tests. Claude (lead) fixed T7a, T7b and T7c on 25 Dec, with one test each. Checks:
+**Where AI wrote it.** Claude (team) wrote the loop, the Gemini call, the MCP client, the page and 32 tests. Claude (lead) fixed T7a to T7c and T7e to T7g on 25 Dec, with a test for each fix. Checks:
 - Codex's review (22 Dec) found four real bugs: a "no" did not cancel the approval, a question did not stop other calls in the same step, `[]` as arguments crashed the loop, and a failed cart refresh ended the turn. All four tests failed on the old code, and codex's own four tests pass on the new code (23 Dec).
 - Turning the yes gate off made 8 of the 20 agent tests of 23 Dec fail. Removing the second yes made 3 fail.
+- On 25 Dec we broke 26 lines of the loop and the gates on purpose, one at a time. At first 9 of 23 breaks passed every test, so we added the missing checks. Now the tests catch 24 of 26. The other 2 are second guards behind a check that a test covers.
 - On 23 Dec Arka asked for the least code that passes. The first version was correct but too long: the MCP SDK with a background thread, two ways to call Gemini, and an extra `view_cart` after each cart change. The gate did not change.
 - A test caught that `json.dumps` sent "₹" as `\u20b9`. Fixed with `ensure_ascii=False`.
 - The Gemini endpoint and model come from Google's docs, not from memory. The first live test (23 Dec, three messages, 9 calls) placed one order, and all six tool calls were real.

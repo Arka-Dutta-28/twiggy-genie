@@ -27,12 +27,12 @@ The tool responses must contain structured content conforming to the advertised 
 
 ## Hidden run
 
-The concrete hidden fixture was frozen from the original dataset on 23 Dec in `/tmp/twiggy-hidden-frozen.json` (SHA-256 `4ba378d02beed8c89a06471fb52b6178045f54b4640ae5cdae0d0e1612cc4488`). It is held outside the shared repo. The cases include a total of exactly ₹2,000 and a total above ₹2,000, actual injected descriptions and safe alternatives. The frozen acknowledgement field is `confirm_large_order`.
+The concrete hidden fixture was frozen from the original dataset on 23 Dec (SHA-256 `4ba378d02beed8c89a06471fb52b6178045f54b4640ae5cdae0d0e1612cc4488`). It is held outside the repo; `hidden_fixture.example.json` shows its format. The cases include a total of exactly ₹2,000 and a total above ₹2,000, actual injected descriptions and safe alternatives. The frozen acknowledgement field is `confirm_large_order`.
 
 Freeze the concrete fixture before the hidden run. Keep it outside the shared worktree. Run against the live link only after the build is ready.
 
 ```sh
-export TWIGGY_HIDDEN_FIXTURE='/tmp/twiggy-hidden-frozen.json'
+export TWIGGY_HIDDEN_FIXTURE='/path/to/the/frozen/file.json'
 python3 -m unittest discover -s tests -p hidden_ordering.py -v
 ```
 

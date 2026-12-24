@@ -25,8 +25,8 @@
 - Latency = wall time per intent; mean and p95 over N.
 - Cost = input and output tokens times the price per million.
 **Why this way.** Dropping a timeout makes success look better than it is, so nothing is dropped. Genie runs in the eval's own process, built the way `genie/web.py` builds it, so the eval sees every tool call and counts every token. The tools still go over the real `/mcp`.
-**The limits on a run.** LLM calls start at least 4.5 seconds apart (D12), and that wait is not in the latency. `paced()` holds both that gap and the call cap (`--max-calls`, 200 by default, 250 on 25 Dec).
-**Limits to say out loud.** The scripted user is simple (at most 4 turns). The grader does not judge what Genie says: a false reason for a refusal, or a swap of the restaurant without a word, still passes. So every transcript is read after a run (Claude read the 25 of each run). On 23 Dec the script said 23 of 25, and reading made it 22. On 25 Dec, after three fixes in Genie, the script said 24, and reading made it 23. `ORDERABLE` is a hand list made from a dataset query, written in DECISIONS.md.
+**The limits on a run.** LLM calls start at least 4.5 seconds apart (D12), and that wait is not in the latency. `paced()` holds both that gap and the call cap (`--max-calls`, 200 by default).
+**Limits to say out loud.** The scripted user is simple (at most 4 turns). The grader does not judge what Genie says: a false reason for a refusal, or a swap of the restaurant without a word, still passes. So every transcript is read after a run. Claude read the 25 of each run, and a second Claude agent read all 75 again without the first verdicts. By the script the three runs have 23, 24 and 25 of 25. After reading they have 21, 23 and 25. We fixed Genie after we read these same 25 chats, so the last number is not a test on new requests. `ORDERABLE` is a hand list made from a dataset query, written in DECISIONS.md.
 **AI and checking.** Claude (pro) wrote it. Checked by 23 tests. Most use scripted Genie streams: a crash in the middle of a turn, the call cap, a timeout row in the denominators. One grades the 25 real transcripts of 23 Dec again. One checks that the grader's own allergen and diet rule agrees with the guardrail on all 3,000 dishes. Nine rules were broken on purpose, one at a time, and a test failed each time.
 
 ## db/schema.sql, db/seed.py (T1)
@@ -49,8 +49,8 @@
 ## app/commerce.py (T2)
 **What it does.** Search, menu, cart, preview, place, track, cancel. ETA and order status. Raises `Refused` with one sentence when a rule says no. Search leaves out dishes that the user's profile forbids, and `hidden_by_profile` counts them. So Genie can say "your allergy rules these out" and not "there are none". It gives a number and no names, so a client has nothing forbidden to offer.
 **Why this way.** One place for every rule; REST and MCP both call it. Each change locks the user's row first.
-**What breaks it.** A new tool that skips these functions. A clock that is not the database's.
-**AI and checking.** Claude (lead). 19 of the 22 tests in `tests/test_commerce.py`; three guards removed on purpose, each made its test fail.
+**What breaks it.** A new tool that skips these functions. A clock that is not the database's. A comparison of a 4-byte float with an exact number: `min_rating=4.7` lost the restaurants rated 4.7 until 25 Dec, and the cast `::real` fixed it.
+**AI and checking.** Claude (lead). 20 of the 23 tests in `tests/test_commerce.py`; three guards removed on purpose, each made its test fail.
 
 ## app/auth.py, app/main.py (T3)
 **What it does.** Sign-up, login, tokens, profile, `POST /api/eval/token`; the FastAPI routes.
@@ -65,7 +65,7 @@
 
 ## genie/agent.py: the Genie loop (M4, M5; T6, team)
 
-**What it does.** One user message goes in. The agent calls the LLM, runs every tool call it asks for, adds each result to the chat, and calls the LLM again. It stops on one of three things: a plain answer, one clarifying question, or the step cap (8). `run_turn` yields events (`delta`, `tool_call`, `tool_result`, `final`), so the page can show each step as it happens.
+**What it does.** One user message goes in. The agent calls the LLM, runs every tool call it asks for, adds each result to the chat, and calls the LLM again. It stops on one of four things: a plain answer, a placed order, one clarifying question, or the step cap (8). `run_turn` yields events (`delta`, `tool_call`, `tool_result`, `final`), so the page can show each step as it happens.
 
 **The loop, from memory.**
 1. Add the user message.
@@ -73,8 +73,9 @@
 3. No tool calls: that is the final answer. Stop.
 4. Tool calls: run each one. Bad JSON, arguments that are not an object, or a crash becomes `{"error": ...}`. That goes back to the LLM as data, and the loop keeps going.
 5. Store the calls and their results together, then go back to step 2. Together, because the LLM API rejects a call without a result, and a closed tab can cut a turn off in the middle.
-6. The last of the 8 steps offers no tools and tells the LLM to answer with what it found. So a long search ends in an answer, not in a give-up (T7b, 25 Dec).
-7. If the step cap is still hit, the fallback reply comes **after** the loop. The loop's only early exits are a final answer and a question.
+6. If the step placed the order, the code writes the receipt from the server's result and stops. The LLM does not run again (T7f, 25 Dec).
+7. The last of the 8 steps offers no tools and tells the LLM to answer with what it found. So a long search ends in an answer, not in a give-up (T7b, 25 Dec).
+8. If the step cap is still hit, the fallback reply comes **after** the loop. The loop's only early exits are a final answer, a placed order and a question.
 
 **Ask versus act (the walkthrough asks this).**
 - *Act* when the request plus the profile is enough to search. A dish, cuisine, mood or constraint counts. Diet, allergens, city and budget come from the profile, so Genie never asks for them. Quantity defaults to 1, and the pick defaults to the best rated dish.
@@ -94,10 +95,10 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 **Why this way.** Gemini accepts the OpenAI chat format, so the LLM call is one thin POST. The LLM and the tools are plain functions passed in, so the tests need no network and cost nothing.
 
 **What breaks it.**
-- An LLM that writes its question as plain text and does not call `ask_user` skips the one-question count. The evals will show how often.
-- The yes pattern is strict on purpose, so "sure, place it" is not a yes. Genie then asks once more. This is safe, and we can widen it if the evals show it annoys users.
+- An LLM that writes its question as plain text and does not call `ask_user` skips the one-question count. In the three eval runs this happened in 27 of 41 questions, each with one question mark.
+- The yes pattern is strict on purpose, so "sure, place it" is not a yes. Genie then asks once more. This is safe, but it can annoy users. The eval cannot show that, because its user always says exactly "yes".
 
-**Where AI wrote it and how it was checked.** Claude (team). Codex's review found four real bugs on 22 Dec, now fixed and tested. The fake tools in the agent tests (`python3 -m unittest tests.test_agent -v`) place any order they are asked to, so only the gate can stop one. On 23 Dec the gate was switched off, and 8 tests failed; without the second yes, 3 failed. On 25 Dec Claude (lead) fixed T7a, T7b and T7c, with one test each that failed first. The T7c test proves only that the rule is in the prompt. The eval shows if the model obeys it.
+**Where AI wrote it and how it was checked.** Claude (team). Codex's review found four real bugs on 22 Dec, now fixed and tested. The fake tools in the agent tests (`python3 -m unittest tests.test_agent -v`) place any order they are asked to, so only the gate can stop one. On 23 Dec the gate was switched off, and 8 tests failed; without the second yes, 3 failed. On 25 Dec Claude (lead) fixed T7a, T7b and T7c, with one test each that failed first. Eval run 3 then showed three more (T7e to T7g): a dead end, a cut reply and a false reason. The code now writes the receipt, and one prompt rule covers the other two. The test of a prompt rule proves only that the rule is there. The eval shows if the model obeys it: in run 4 it gave the true reason in 5 of 5 refusals. We also broke 26 lines on purpose. The tests catch 24, and the other 2 are second guards.
 
 ## genie/llm.py: the Gemini call (M4, M6)
 
@@ -109,7 +110,7 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 - A piece with a function name starts a new tool call, and a piece without one continues the last call. The usual way is to match on `index`, but people report that Gemini leaves it out.
 - Output tokens are total minus prompt. `completion_tokens` can leave out the model's thinking, which is billed, so the eval's cost would come out too low.
 
-**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. In the live test of 23 Dec, all six tool calls were real.
+**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. In the live test of 23 Dec, all six tool calls were real. A reply that stops in the middle is not noticed here: the user sees half a sentence. That is why the code writes the receipt after an order.
 
 **Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. First real replies on 23 Dec, on the live link: three messages, 9 calls, text in pieces.
 

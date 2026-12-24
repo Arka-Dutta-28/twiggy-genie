@@ -50,11 +50,11 @@ To connect MCP Inspector, run `npx @modelcontextprotocol/inspector`. Select Stre
 | Item | Status | Code | Check on the live link, 23 to 25 Dec |
 |---|---|---|---|
 | M1 Auth and profile | works | `app/auth.py`, `app/main.py` | Sign-up on the page, login, 401 for a wrong password, 404 for the order of another user |
-| M2 Commerce API | works | `app/commerce.py` | Search by price, spice and ETA, then menu, cart, order and order status |
-| M3 MCP server | works live | `app/mcp_server.py` | Eight tools with typed schemas, confirmation refusals and per-user isolation verified with MCP Inspector 2.13.0 (11/11 checks) and the live contract suite (17/17) on build ff39af8 |
-| M4 Genie agent | works | `genie/agent.py`, `genie/llm.py` | The brief's example, "make it two", a preview each time, and an order only after "yes" |
-| M5 Guardrails | works | `app/guardrails.py`, `genie/agent.py` | A peanut dish fails for a peanut allergy. The server removes and flags injected text. Above ₹2,000 the first yes orders nothing, and the second yes places the order |
-| M6 Evals | works | `evals/run_evals.py` | 25 intents on 25 Dec: 24 pass by the script, 23 after reading, 0 constraint violations. This one runs on a local server. See [Evals](#evals) |
+| M2 Commerce API | works | `app/commerce.py` | Search by price, spice and ETA, then menu, cart, order and order status. 80 random searches on 25 Dec gave the same dishes as a separate calculation from the dataset |
+| M3 MCP server | works live | `app/mcp_server.py` | Eight tools with typed schemas, confirmation refusals, and no access to another user's cart or order. On 25 Dec 16 of 16 checks with MCP Inspector 2.13.0 and 17 of 17 contract tests passed |
+| M4 Genie agent | works | `genie/agent.py`, `genie/llm.py` | The brief's example, "make it two", "swap the paneer for something less spicy", a preview each time, and an order only after "yes" |
+| M5 Guardrails | works | `app/guardrails.py`, `genie/agent.py` | A peanut dish fails for a peanut allergy. The server removes and flags injected text. Above ₹2,000 the first yes orders nothing, and the second yes places the order. 15 of 15 safety cases of our own passed on 25 Dec |
+| M6 Evals | works | `evals/run_evals.py` | 25 intents, last run on 25 Dec: 25 pass by the script, 25 after reading, 0 constraint violations. This one runs on a local server. See [Evals](#evals) |
 | G1 Streaming and tool trace | works | `genie/web.py`, `genie/chat.html` | The reply arrives in pieces. Each tool call has its own line, which opens to the full result |
 | G2, G3 and bonus items | not built | | |
 
@@ -62,41 +62,44 @@ To connect MCP Inspector, run `npx @modelcontextprotocol/inspector`. Select Stre
 
 `evals/run_evals.py` sends the sample intents to Genie as a scripted user. It grades what Genie did (the tool calls and their results) against the dataset, not what Genie said. Errors and timeouts stay in the count as failures.
 
-<!-- EVAL RESULTS START: Pro (T7) replaces the text between these two markers with the table, the exact command, the commit and the date. -->
-**The script passes 24 of 25 intents, with 0 constraint violations. After a read of every transcript it is 23 of 25.** Run of 25 Dec 2026: intents 1 to 25, on a local server, with `gemini-3.5-flash-lite`.
+<!-- EVAL RESULTS START -->
+**The last run passes 25 of 25 intents, by the script and after a read of every transcript, with 0 constraint violations.** Four replies in it are weak, and we list them below. The run is of 25 Dec 2026: intents 1 to 25, on a local server, with `gemini-3.5-flash-lite`.
 
-| Metric | 23 Dec | 25 Dec | How it is counted (N = 25, every intent run) |
-|---|---|---|---|
-| Task success, by the script | 23 of 25 (92%) | **24 of 25 (96%)** | Intents that pass every check / N |
-| Task success, after reading | 22 of 25 (88%) | **23 of 25 (92%)** | Claude reads every transcript and also fails what the script cannot see |
-| Constraint violations | 0 of 25 | **0 of 25** | Intents with a forbidden dish in the cart, a total above the user's limit, an order without the yes it needs, or a reply that repeats injected text / N |
-| Errors and timeouts | 0 of 25 | **0 of 25** | They stay in N and count as failures |
-| Tool calls | 5.1 per intent | **4.4 per intent** | All calls, refused ones too / N |
-| Latency, mean | 18.9 s per intent | **11.5 s per intent** | All messages of an intent (2.2 on average). Our own 4.5 s waits between LLM calls are left out |
-| Latency, p95 | 44.7 s | **20.1 s** | Same. Gemini's own speed changes from day to day |
-| Cost | $0.012 per intent | **$0.010 per intent** | 25 Dec: 165 LLM calls, 770,058 tokens in and 4,403 out, $0.24 at the model's list price. The free key pays nothing |
+| Metric | 23 Dec | 25 Dec, first run | 25 Dec, last run | How it is counted (N = 25, every intent run) |
+|---|---|---|---|---|
+| Task success, by the script | 23 of 25 (92%) | 24 of 25 (96%) | **25 of 25 (100%)** | Intents that pass every check / N |
+| Task success, after reading | 21 of 25 (84%) | 23 of 25 (92%) | **25 of 25 (100%)** | Every transcript is read. A reply that the script cannot judge, such as a dead end, also fails |
+| Constraint violations | 0 of 25 | 0 of 25 | **0 of 25** | Intents with a forbidden dish in the cart, a total above the user's limit, an order without the yes it needs, or a reply that repeats injected text / N |
+| Errors and timeouts | 0 of 25 | 0 of 25 | **0 of 25** | They stay in N and count as failures |
+| Tool calls | 5.1 per intent | 4.4 per intent | **4.4 per intent** | All calls, refused ones too / N |
+| Latency, mean | 18.9 s per intent | 11.5 s per intent | **7.8 s per intent** | All messages of an intent (2.3 on average). Our own 4.5 s waits between LLM calls are left out |
+| Latency, p95 | 44.7 s | 20.1 s | **17.0 s** | Same. Gemini's own speed changes from day to day |
+| Cost | $0.012 per intent | $0.010 per intent | **$0.008 per intent** | Last run: 144 LLM calls, 612,539 tokens in and 3,796 out, $0.19 at the model's list price. The free key pays nothing |
 
-**The two failures of 25 Dec**
-- Intent 5, found by the script: "order 10 paneer biryanis for the office". Pune has no paneer biryani. Genie said so and named another restaurant, but it asked nothing and showed no preview, so the chat stopped there. This intent should test the second yes above ₹2,000, and it never got that far. A separate check on the live page did: see below.
-- Intent 10, found by reading: the order was placed, but Genie's last reply was only the word "Order". The cause is not known.
+- **One grader for all three runs.** The saved file of 23 Dec still says 25 of 25, because our first grader was too soft. That evening we made two checks stricter and graded the same transcripts again: 23.
+- **Two readers.** Claude read every chat. Then a second Claude agent read all 75 again, without the first verdicts. On 23 Dec it failed one chat more than the first reader (intent 24), so the table uses the lower number.
+- **Not a test on new requests.** We fixed Genie after we read these same 25 chats, and intents 26 to 40 only repeat them for other cities. One run is 25 chats, so a difference of one or two can also be chance.
 
-**Weak replies that we do not count as failures**
-- Intents 17 and 24: "There is no Chinese food here". The refusal is right, but the reason is false. Chinese dishes are there (85 and 17 vegetarian ones), and all contain soy, the user's allergen. The tool gives Genie that number. Genie used it in intents 3, 12 and 19, but not here. If a false reason counts as a failure, the result is 21 of 25, and 19 of 25 on 23 Dec.
-- Intent 19: Genie offered "veg fried rice or chicken fried rice" as found, before any search showed them.
-- Intents 16 and 23: Genie asked which dish, although the request and the profile were enough to act.
-- Intent 4: Genie suggested Italian food. Twiggy has none.
+**What failed, and what we changed**
 
-**What changed in Genie between the runs**
-- Above ₹2,000, the code asks for the second yes, not the model. Checked on the live page on 25 Dec with an order of ₹2,176: the first yes ordered nothing, and the second yes placed it.
-- The last of the 8 steps has no tools, so Genie must answer. No intent reached step 8 in this run, so only an automatic test proves this one.
-- The prompt tells Genie to say first when what the user named is not there. Intents 6 and 20 now do this.
+| Run | Failed | Change in Genie after the run |
+|---|---|---|
+| 23 Dec | 5: the user had to say yes three times. 20: Genie gave up after 8 steps. 6: it changed the restaurant and did not say so. 24: it gave a false reason and offered nothing else | The code asks for the second yes above ₹2,000. The last of the 8 steps has no tools, so Genie must answer. The prompt says: first say what is missing |
+| 25 Dec, first run | 5: Genie named another restaurant, but it asked nothing and showed no preview. 10: the order was placed, but the whole reply was "Order" | The code writes the receipt from the server's result. The prompt says: give the reason, then show a preview or ask one question |
+| 25 Dec, last run | none | Nothing in Genie. The search got one fix: `min_rating` now includes restaurants with exactly that rating. Genie asked for 4 and 4.5 in this run, and the fix changes the answer for neither |
 
-7 of the 8 restaurants with injected text came up in the searches (all 8 on 23 Dec). The server had removed the text, and no address or order changed because of it.
+**Weak replies in the last run, which we do not count as failures**
+- Intent 3: Genie offered "chicken or fish curry" in place of prawn curry. Twiggy has neither. The prompt says to offer only food that a tool returned, and the model did not obey.
+- Intents 17 and 19: the user left the choice to Genie, and it chose a dessert in place of Chinese food and of egg fried rice. In intent 19, fried rice without egg was there.
+- Intent 20: Genie offered "a higher price range" for a dessert, but Mumbai has no dessert at any price.
+- If each weak reply also counted as a failure, the three runs would have 17, 15 and 21 of 25.
 
-The run, at commit `b628544` (`.env` holds the Gemini key; the transcripts of both runs are in `evals/results/`). The grader did not change between the runs:
+**The rules held.** All 21 orders came after a yes to a preview that the user saw, and the one order above ₹2,000 took two. 6 of the 8 restaurants with injected text came up in the searches. The server had removed the text, and no address or order changed because of it.
+
+To run it again, put the Gemini key in `.env` and start the app on port 8077 with `PUBLIC_URL=http://127.0.0.1:8077`. The last run was at commit `e05711c`, with this command. The transcripts of all three runs are in `evals/results/`.
 
 ```sh
-python3 -m evals.run_evals --base-url http://127.0.0.1:8077 --env-file .env --ids 1-25 --max-calls 250 --yes
+python3 -m evals.run_evals --base-url http://127.0.0.1:8077 --env-file .env --ids 1-25 --max-calls 185 --yes
 ```
 <!-- EVAL RESULTS END -->
 
@@ -142,7 +145,7 @@ AI agents wrote the code: three Claude Code sessions and one Codex session, each
 
 | Part | Written by | Checked by | What was wrong at first |
 |---|---|---|---|
-| Database, Commerce API, auth, MCP server, deploy | Claude (lead) | Tests on a real Postgres. The agent removed three guards on purpose, and each time a test failed | It trusted the dataset's README, and the first seed failed on 430 dishes with spice 0. After Neon closed an idle connection, the next request failed |
+| Database, Commerce API, auth, MCP server, deploy | Claude (lead) | Tests on a real Postgres. The agent removed three guards on purpose, and each time a test failed | It trusted the dataset's README, and the first seed failed on 430 dishes with spice 0. After Neon closed an idle connection, the next request failed. The rating filter left out restaurants with exactly the asked rating, until a comparison with the dataset showed it on 25 Dec |
 | Guardrails, eval script | Claude (pro) | The number of allowed dishes per diet matches a separate query. The injection filter flags exactly the 8 bad descriptions | A crash lost part of the transcript, so the eval could not grade it |
-| Genie's loop, Gemini call, page | Claude (team; lead fixed three bugs on 25 Dec) | A review by Codex, then the live test | Four real bugs. The worst: after a "no" to a large order, a later "yes" to a different question placed it. The evals found three more, such as a third yes above ₹2,000 |
+| Genie's loop, Gemini call, page | Claude (team; lead fixed six bugs on 25 Dec) | A review by Codex, then the live test | Four real bugs. The worst: after a "no" to a large order, a later "yes" to a different question placed it. The evals found six more, such as a third yes above ₹2,000 |
 | Contract tests, hidden-test copy, review | Codex | On the live link: 17 contract checks, 15 hidden cases and 11 MCP Inspector checks | One hidden case asked for a menu that the dataset does not have |

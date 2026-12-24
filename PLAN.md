@@ -1,6 +1,6 @@
 # Plan (lead owns this file)
 
-Status 21 Dec: stack is Python (D1). Dataset in `data/`. Lead proposes hosting, database and LLM (D2, D3) before building.
+This is the plan of 21 Dec. [TASKS.md](TASKS.md) shows what happened, and [DECISIONS.md](DECISIONS.md) shows what we chose later: the hosts (D3) and the model (D12).
 
 ## Order of work (mandatory items first: they only count if they work live)
 | Day | Target |
@@ -12,8 +12,6 @@ Status 21 Dec: stack is Python (D1). Dataset in `data/`. Lead proposes hosting, 
 | Fri 25 | Eval script (M6) on 25+ intents, results in README; hidden-test copy; fix the worst failure and write it up |
 | Sat 26 | README, ARCHITECTURE.md; incognito check; **submit by 10 PM** |
 | Sun 27 | Buffer only. Walkthrough prep with Arka (docs/EXPLAIN.md) |
-
-Arka is at ICPC volunteering on 22 and 23 Dec (full days): agents work, Arka reviews in the evenings.
 
 ## Design notes to settle early (lead, write each in DECISIONS.md)
 - Order simulator without a background worker: status derived from `placed_at` and fixed step times, so it survives serverless sleep.
