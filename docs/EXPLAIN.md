@@ -47,10 +47,10 @@
 **AI and checking.** Claude (lead), from Vercel's docs read on 23 Dec.
 
 ## app/commerce.py (T2)
-**What it does.** Search, menu, cart, preview, place, track, cancel. ETA and order status. Raises `Refused` with one sentence when a rule says no.
+**What it does.** Search, menu, cart, preview, place, track, cancel. ETA and order status. Raises `Refused` with one sentence when a rule says no. Search leaves out dishes that the user's profile forbids, and `hidden_by_profile` counts them. So Genie can say "your allergy rules these out" and not "there are none". It gives a number and no names, so a client has nothing forbidden to offer.
 **Why this way.** One place for every rule; REST and MCP both call it. Each change locks the user's row first.
 **What breaks it.** A new tool that skips these functions. A clock that is not the database's.
-**AI and checking.** Claude (lead). 17 of the 20 tests in `tests/test_commerce.py`; three guards removed on purpose, each made its test fail.
+**AI and checking.** Claude (lead). 19 of the 22 tests in `tests/test_commerce.py`; three guards removed on purpose, each made its test fail.
 
 ## app/auth.py, app/main.py (T3)
 **What it does.** Sign-up, login, tokens, profile, `POST /api/eval/token`; the FastAPI routes.

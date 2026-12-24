@@ -16,6 +16,7 @@
 - D9 **Order status runs in real minutes** (lifecycle in ARCHITECTURE.md). Codex's live lifecycle test therefore waits about 40 minutes. Unit tests check the status function with a fixed clock.
 - D10 **Refusals are tool errors** (`isError: true` with one sentence). Why: the SDK turns a raised `ToolError` into exactly that, and Codex's client already reads it as a rejection.
 - D11 **Plain SQL with psycopg 3, no ORM.** Why: Arka can explain every query in the walkthrough. Tests run on a local Postgres 16; the same SQL runs on Neon.
+- D13 (24 Dec) **The search answer has one more field, `hidden_by_profile`**: the number of dishes that match the search but break the user's diet or allergens. Why: an empty answer looked like "there are none", and Genie told a user that Pune has no Chinese restaurants, while 5 are open. The brief fixes the tool names, not the output fields. Nothing was renamed or removed.
 
 ## Guardrails (T5, pro, 21 Dec). Code: `app/guardrails.py`, tests: `tests/test_guardrails.py`
 The MCP tools call these functions themselves, so Claude Desktop and Cursor users get the same checks as Genie.
