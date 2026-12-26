@@ -30,6 +30,7 @@ Take one: put your name in Owner, work on `agent/<name>` in your worktree, set S
 ## Submission checklist
 Everything under "Submission" in BRIEF.md, and:
 - [ ] **Make the GitHub repo public again.** It is private since 23 Dec, and the brief needs a public repo. Check the link in an incognito window before you submit.
+- [ ] **Correct the website link on the GitHub page.** It opens a Vercel login page, not the app. The live link is https://twiggy-genie-ten-zeta.vercel.app.
 
 ## Later (serves no item in rule 1 of AGENTS.md, so nobody builds it yet)
 - G2 preference memory, G3 live order tracking, one bonus (Hinglish is the cheapest). Was T10.
