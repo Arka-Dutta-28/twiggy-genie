@@ -30,13 +30,15 @@ Take one: put your name in Owner, work on `agent/<name>` in your worktree, set S
 ## Submission checklist
 Everything under "Submission" in BRIEF.md, and:
 - [ ] **Make the GitHub repo public again.** It is private since 23 Dec, and the brief needs a public repo. Check the link in an incognito window before you submit.
-- [ ] **Correct the website link on the GitHub page.** It opens a Vercel login page, not the app. The live link is https://twiggy-genie-ten-zeta.vercel.app.
+- [x] **Correct the website link on the GitHub page.** Done on 27 Dec. It opens https://twiggy-genie-ten-zeta.vercel.app.
 
 ## Later (serves no item in rule 1 of AGENTS.md, so nobody builds it yet)
 - G2 preference memory, G3 live order tracking, one bonus (Hinglish is the cheapest). Was T10.
 - Genie page: keep the chat after a reload (team built it, then took it out on 23 Dec). An icon for the browser tab.
 - Genie: when the food is not there, pick a dish of the same kind. In run 4 it chose a dessert in place of fried rice.
 - Genie: if the user names an allergy that the profile does not have, say that only the profile is enforced.
+- Genie: "haan kar do" and "order kar do" are not a yes for the code, so the user must say "haan" again. Genie understands Hinglish, but answers in English.
+- Tests: two guards have none, the expiry check of the login token (`user_for_token`) and the cart lock (`_lock_user`).
 
 ## Merge notes
 
