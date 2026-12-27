@@ -49,7 +49,7 @@ class Gemini(unittest.TestCase):
     def test_busy_is_tried_again_and_other_errors_are_raised(self):
         busy, bad = (urllib.error.HTTPError("u", code, "", {}, None) for code in (429, 400))
         self.assertEqual(self.ask(busy, busy, stream(delta(content="Hi")))[-1]["content"], "Hi")
-        for replies, calls in (((busy, busy, busy), 3), ((bad,), 1)):
+        for replies, calls in (((busy,) * 5, 5), ((bad,), 1)):
             with self.assertRaises(urllib.error.HTTPError):
                 self.ask(*replies)
             self.assertEqual(self.post.call_count, calls)

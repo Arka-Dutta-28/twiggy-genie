@@ -45,7 +45,7 @@ def llm(messages, tools, meter=None):
 
 
 def _send(req):
-    for wait in (2, 4, 0):
+    for wait in (2, 4, 8, 16, 0):  # 30 s in all: the limit counts the calls of the last minute
         try:
             return urllib.request.urlopen(req, timeout=60)
         except urllib.error.HTTPError as e:
