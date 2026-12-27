@@ -115,7 +115,7 @@ Intent 5, "order 10 paneer biryanis for the office":
 
 **Runs 5 and 6, 27 Dec, after the last improvements: 20 of 25, then 24 of 25. Both have 0 violations.**
 - *Run 5, 20 of 25.* Intents 20 to 24 failed with HTTP 429. Arka used the live page during the run, and both share the free key. They stay in N and count as failures. Now `llm.py` tries five times in 30 seconds.
-- *Run 6, 24 of 25 by the script, and 24 after reading.* Intent 16 failed. For "jain food, gluten free" Genie listed three dishes and asked nothing. We had caused it one hour before: the new rule "a message without a wish puts nothing in the cart" (D18) did not count a diet as a wish. Now it does, and a list ends with a question. The three intents with this sentence passed again (`evals/results/20261227-2311-ccf73f5.json`).
+- *Run 6, 24 of 25 by the script, and 24 after reading.* Intent 16 failed. For "jain food, gluten free" Genie listed three dishes and asked nothing. We had caused it ourselves, about ten minutes earlier: the new rule "a message without a wish puts nothing in the cart" (D18) did not count a diet as a wish. Now it does, and a list ends with a question. The three intents with this sentence passed again (`evals/results/20261227-2311-ccf73f5.json`).
 - *Why not all 25 again.* The free key allows 500 calls a day, a run takes about 150, and people need calls for the live page.
 
 **Before that: run 1, all 18 intents failed.** Every first Gemini call came back as HTTP 400. Our error did not show Google's reason, and the first guess (the tool schemas) was wrong. The cause was a second, refused key in `.env`, which was read first. What changed: the bad line is gone, the eval saves the reason in the row, and one intent runs before a full run.
