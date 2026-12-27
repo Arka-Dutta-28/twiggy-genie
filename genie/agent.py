@@ -138,6 +138,25 @@ def _run_one(session, name, raw, user_text, call_tool):
     return result
 
 
+def _leaving(name, raw, call_tool):
+    """The name of the dish that this call takes out of the cart, as a list. The reply has to say it."""
+    try:
+        args = _parse(raw)
+        if name != "add_to_cart" or args.get("quantity") != 0:
+            return []
+        return [x["name"] for x in call_tool("view_cart", {})["lines"] if x["dish_id"] == args.get("dish_id")]
+    except Exception:  # bad arguments or a failed call: _run_one reports it
+        return []
+
+
+def _taken_out_note(taken_out, reply, user_text):
+    """No dish leaves the cart in silence. This is code because the LLM forgot the same rule in the prompt."""
+    dishes = ", ".join(d for d in taken_out if d.split(" (")[0].lower() not in reply.lower())
+    if not dishes:
+        return ""
+    return f"Maine cart se {dishes} hata diya." if HINGLISH.search(user_text) else f"I took {dishes} out of your cart."
+
+
 def _ask(raw, can_ask):
     """The ask_user tool: exactly one question, and not two turns in a row."""
     try:
@@ -175,6 +194,7 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
     can_ask = not session.asked_last_turn
     session.asked_last_turn = False
     offered = tools + ([ASK_TOOL] if can_ask else [])
+    taken_out = []  # dishes that left the cart in this turn
 
     for step_no in range(1, max_steps + 1):
         system = SYSTEM.format(profile=json.dumps(session.profile))
@@ -188,6 +208,9 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
         calls = msg.get("tool_calls") or []  # msg is now the last item, the whole message
         if not calls:
             text = msg.get("content") or "Sorry, I did not get an answer. Please say that again."
+            if note := _taken_out_note(taken_out, text, user_text):
+                text += f"\n\n{note}"
+                yield {"type": "delta", "text": f"\n\n{note}"}
             session.messages.append({"role": "assistant", "content": text})
             yield {"type": "final", "text": text, "reason": "answer"}
             return
@@ -206,7 +229,11 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
                 result = {"error": "not run: you asked the user a question in this step; wait for the answer"}
             else:
                 yield {"type": "tool_call", "name": name, "args": raw}
+                leaving = _leaving(name, raw, call_tool)
                 result = _run_one(session, name, raw, user_text, call_tool)
+                if "error" not in result:
+                    in_cart = {x["name"] for x in result.get("lines", [])}
+                    taken_out = [d for d in taken_out + leaving if d not in in_cart]
                 yield {"type": "tool_result", "name": name, "result": result}
             step.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, ensure_ascii=False)})
         session.messages += step
@@ -223,6 +250,7 @@ def run_turn(session: Session, user_text: str, llm, call_tool, tools: list, max_
             return
 
         if question:
+            question = f"{_taken_out_note(taken_out, question, user_text)} {question}".strip()
             session.messages.append({"role": "assistant", "content": question})
             session.asked_last_turn = True
             yield {"type": "final", "text": question, "reason": "question"}

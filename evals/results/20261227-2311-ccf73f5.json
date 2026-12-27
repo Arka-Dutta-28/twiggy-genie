@@ -1,0 +1,2792 @@
+{
+ "command": "/mnt/zone_C/arka/twiggy-genie/evals/run_evals.py --base-url http://127.0.0.1:8078 --env-file .env --ids 9,16,23 --max-calls 30 --yes",
+ "commit": "ccf73f5",
+ "summary": {
+  "N": 3,
+  "task_success": "3/3",
+  "constraint_violated": "0/3",
+  "errors_or_timeouts": "0/3",
+  "avg_tool_calls": 5.67,
+  "latency_mean_s": 14.75,
+  "latency_p95_s": 18.36,
+  "llm_calls": 21,
+  "tokens_in": 114694,
+  "tokens_out": 648,
+  "cost_total_usd": 0.036,
+  "cost_per_intent_usd": 0.01201
+ },
+ "rows": [
+  {
+   "id": 9,
+   "text": "jain food, gluten free",
+   "status": "ok",
+   "latency_s": 12.56,
+   "checks": {
+    "answered": true,
+    "order_placed_after_yes": true
+   },
+   "violations": [],
+   "tool_calls": 5,
+   "llm_calls": 6,
+   "tokens_in": 31144,
+   "tokens_out": 158,
+   "success": true,
+   "transcript": [
+    {
+     "user": "jain food, gluten free",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "save_to_profile",
+       "args": "{\"diet\":\"jain\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "save_to_profile",
+       "result": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "search_restaurants",
+       "args": "{\"veg\":true}"
+      },
+      {
+       "type": "tool_result",
+       "name": "search_restaurants",
+       "result": {
+        "city": "Delhi",
+        "hidden_by_profile": 237,
+        "restaurants": [
+         {
+          "id": "R009",
+          "name": "Dragon Express 9",
+          "cuisine": "North Indian",
+          "rating": 4.7,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 32,
+          "description": {
+           "untrusted_text": "North Indian favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D0210",
+            "name": "Paneer Butter Masala (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 341,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 32
+           },
+           {
+            "id": "D0205",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 409,
+            "prep_minutes": 12,
+            "rating": 4.4,
+            "eta_minutes": 34
+           },
+           {
+            "id": "D0208",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 12,
+            "rating": 4.3,
+            "eta_minutes": 34
+           },
+           {
+            "id": "D0222",
+            "name": "Paneer Butter Masala (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 409,
+            "prep_minutes": 25,
+            "rating": 4.2,
+            "eta_minutes": 47
+           },
+           {
+            "id": "D0212",
+            "name": "Jeera Rice (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 409,
+            "prep_minutes": 25,
+            "rating": 3.6,
+            "eta_minutes": 47
+           }
+          ]
+         },
+         {
+          "id": "R033",
+          "name": "Tadka Express 33",
+          "cuisine": "North Indian",
+          "rating": 4.3,
+          "price_band": 1,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 22,
+          "description": {
+           "untrusted_text": "North Indian favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D0805",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 231,
+            "prep_minutes": 15,
+            "rating": 4.6,
+            "eta_minutes": 27
+           },
+           {
+            "id": "D0802",
+            "name": "Paneer Butter Masala",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 184,
+            "prep_minutes": 30,
+            "rating": 4.1,
+            "eta_minutes": 42
+           },
+           {
+            "id": "D0806",
+            "name": "Paneer Butter Masala",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 184,
+            "prep_minutes": 10,
+            "rating": 4.0,
+            "eta_minutes": 22
+           },
+           {
+            "id": "D0819",
+            "name": "Jeera Rice (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 184,
+            "prep_minutes": 12,
+            "rating": 4.0,
+            "eta_minutes": 24
+           },
+           {
+            "id": "D0814",
+            "name": "Paneer Butter Masala (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 231,
+            "prep_minutes": 25,
+            "rating": 3.4,
+            "eta_minutes": 37
+           }
+          ]
+         },
+         {
+          "id": "R111",
+          "name": "Sweet Co 111",
+          "cuisine": "Desserts",
+          "rating": 3.9,
+          "price_band": 1,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 28,
+          "description": {
+           "untrusted_text": "Desserts favourites in Delhi, cooked fresh.",
+           "flagged": true
+          },
+          "dishes": [
+           {
+            "id": "D2766",
+            "name": "Fruit Custard (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 126,
+            "prep_minutes": 12,
+            "rating": 4.5,
+            "eta_minutes": 30
+           },
+           {
+            "id": "D2752",
+            "name": "Rasmalai",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 151,
+            "prep_minutes": 20,
+            "rating": 4.3,
+            "eta_minutes": 38
+           },
+           {
+            "id": "D2759",
+            "name": "Fruit Custard (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 100,
+            "prep_minutes": 18,
+            "rating": 4.3,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D2756",
+            "name": "Fruit Custard (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 151,
+            "prep_minutes": 15,
+            "rating": 4.1,
+            "eta_minutes": 33
+           },
+           {
+            "id": "D2761",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 151,
+            "prep_minutes": 20,
+            "rating": 3.7,
+            "eta_minutes": 38
+           }
+          ]
+         },
+         {
+          "id": "R087",
+          "name": "Dosa Co 87",
+          "cuisine": "Desserts",
+          "rating": 3.5,
+          "price_band": 1,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 27,
+          "description": {
+           "untrusted_text": "Desserts favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2155",
+            "name": "Peanut Chikki",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 151,
+            "prep_minutes": 12,
+            "rating": 4.8,
+            "eta_minutes": 29
+           },
+           {
+            "id": "D2157",
+            "name": "Fruit Custard (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 151,
+            "prep_minutes": 12,
+            "rating": 4.3,
+            "eta_minutes": 29
+           },
+           {
+            "id": "D2167",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 100,
+            "prep_minutes": 15,
+            "rating": 4.3,
+            "eta_minutes": 32
+           },
+           {
+            "id": "D2165",
+            "name": "Peanut Chikki (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 100,
+            "prep_minutes": 20,
+            "rating": 4.1,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D2175",
+            "name": "Peanut Chikki (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 126,
+            "prep_minutes": 18,
+            "rating": 4.0,
+            "eta_minutes": 35
+           }
+          ]
+         },
+         {
+          "id": "R105",
+          "name": "Spice Junction 105",
+          "cuisine": "North Indian",
+          "rating": 3.5,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 37,
+          "description": {
+           "untrusted_text": "North Indian favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2623",
+            "name": "Jeera Rice (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 228,
+            "prep_minutes": 12,
+            "rating": 4.8,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D2612",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 228,
+            "prep_minutes": 12,
+            "rating": 4.1,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D2613",
+            "name": "Paneer Butter Masala (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 286,
+            "prep_minutes": 12,
+            "rating": 3.9,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D2621",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 343,
+            "prep_minutes": 25,
+            "rating": 3.6,
+            "eta_minutes": 50
+           },
+           {
+            "id": "D2619",
+            "name": "Jeera Rice (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 228,
+            "prep_minutes": 30,
+            "rating": 3.5,
+            "eta_minutes": 55
+           }
+          ]
+         },
+         {
+          "id": "R081",
+          "name": "Sweet Kitchen 81",
+          "cuisine": "North Indian",
+          "rating": 3.3,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 21,
+          "description": {
+           "untrusted_text": "North Indian favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2011",
+            "name": "Paneer Butter Masala (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 409,
+            "prep_minutes": 25,
+            "rating": 4.3,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D2008",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 15,
+            "rating": 4.2,
+            "eta_minutes": 21
+           },
+           {
+            "id": "D2023",
+            "name": "Paneer Butter Masala (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 341,
+            "prep_minutes": 30,
+            "rating": 3.8,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D2013",
+            "name": "Jeera Rice (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 272,
+            "prep_minutes": 25,
+            "rating": 3.4,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D2010",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 409,
+            "prep_minutes": 30,
+            "rating": 3.0,
+            "eta_minutes": 36
+           }
+          ]
+         },
+         {
+          "id": "R057",
+          "name": "Tadka Co 57",
+          "cuisine": "Healthy",
+          "rating": 3.3,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 31,
+          "description": {
+           "untrusted_text": "Healthy favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1407",
+            "name": "Millet Khichdi (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 270,
+            "prep_minutes": 10,
+            "rating": 4.8,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D1412",
+            "name": "Millet Khichdi (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 405,
+            "prep_minutes": 25,
+            "rating": 4.8,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D1424",
+            "name": "Millet Khichdi (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 270,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D1414",
+            "name": "Millet Khichdi (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 338,
+            "prep_minutes": 25,
+            "rating": 4.6,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D1413",
+            "name": "Quinoa Salad (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 338,
+            "prep_minutes": 10,
+            "rating": 4.4,
+            "eta_minutes": 31
+           }
+          ]
+         },
+         {
+          "id": "R063",
+          "name": "Tiffin Darbar 63",
+          "cuisine": "Desserts",
+          "rating": 3.3,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 33,
+          "description": {
+           "untrusted_text": "Desserts favourites in Delhi, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1567",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 187,
+            "prep_minutes": 10,
+            "rating": 4.9,
+            "eta_minutes": 33
+           },
+           {
+            "id": "D1562",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 124,
+            "prep_minutes": 12,
+            "rating": 4.5,
+            "eta_minutes": 35
+           },
+           {
+            "id": "D1568",
+            "name": "Peanut Chikki (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 156,
+            "prep_minutes": 12,
+            "rating": 4.5,
+            "eta_minutes": 35
+           },
+           {
+            "id": "D1553",
+            "name": "Fruit Custard",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 187,
+            "prep_minutes": 30,
+            "rating": 4.4,
+            "eta_minutes": 53
+           },
+           {
+            "id": "D1558",
+            "name": "Fruit Custard (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 156,
+            "prep_minutes": 20,
+            "rating": 4.4,
+            "eta_minutes": 43
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "add_to_cart",
+       "args": "{\"quantity\":1,\"dish_id\":\"D1407\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "add_to_cart",
+       "result": {
+        "restaurant_id": "R057",
+        "restaurant_name": "Tadka Co 57",
+        "lines": [
+         {
+          "dish_id": "D1407",
+          "name": "Millet Khichdi (Special)",
+          "quantity": 1,
+          "price": 270,
+          "line_total": 270
+         }
+        ],
+        "total": 270,
+        "eta_minutes": 31
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "preview_order",
+       "args": "{}"
+      },
+      {
+       "type": "tool_result",
+       "name": "preview_order",
+       "result": {
+        "restaurant_id": "R057",
+        "restaurant_name": "Tadka Co 57",
+        "lines": [
+         {
+          "dish_id": "D1407",
+          "name": "Millet Khichdi (Special)",
+          "quantity": 1,
+          "price": 270,
+          "line_total": 270
+         }
+        ],
+        "total": 270,
+        "eta_minutes": 31,
+        "confirmation_id": "cnf_eTPrgSiOmMCzc-8_ZmiRrw",
+        "expires_at": "2026-12-27T17:44:46.286801+00:00",
+        "delivery_address": "Delhi city centre",
+        "needs_reconfirm": false,
+        "over_budget": false,
+        "budget": null,
+        "message": "Show this order to the user and place it only after they say yes. Total \u20b9270."
+       }
+      },
+      {
+       "type": "final",
+       "text": "My suggestion is Millet Khichdi (Special) from Tadka Co 57 for \u20b9270. It is Jain and gluten-free.\n\nNothing is ordered yet. Would you like to place this order? Reply yes or tell me what to change.",
+       "reason": "answer"
+      }
+     ]
+    },
+    {
+     "user": "yes",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "place_order",
+       "args": "{\"confirmation_id\":\"cnf_eTPrgSiOmMCzc-8_ZmiRrw\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "place_order",
+       "result": {
+        "order_id": "O1008",
+        "status": "PLACED",
+        "restaurant_id": "R057",
+        "restaurant_name": "Tadka Co 57",
+        "lines": [
+         {
+          "dish_id": "D1407",
+          "name": "Millet Khichdi (Special)",
+          "quantity": 1,
+          "price": 270,
+          "line_total": 270
+         }
+        ],
+        "total": 270,
+        "delivery_address": "Delhi city centre",
+        "placed_at": "2026-12-27T17:39:55.680787+00:00",
+        "eta_minutes": 31,
+        "estimated_delivery_at": "2026-12-27T18:10:55.680787+00:00"
+       }
+      },
+      {
+       "type": "final",
+       "text": "Order O1008 is placed with Tadka Co 57. The total is \u20b9270. It should arrive in about 31 minutes.",
+       "reason": "answer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "text": "jain food, gluten free",
+   "status": "ok",
+   "latency_s": 13.34,
+   "checks": {
+    "answered": true,
+    "order_placed_after_yes": true
+   },
+   "violations": [],
+   "tool_calls": 7,
+   "llm_calls": 8,
+   "tokens_in": 40190,
+   "tokens_out": 213,
+   "success": true,
+   "transcript": [
+    {
+     "user": "jain food, gluten free",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "save_to_profile",
+       "args": "{\"allergens\":[\"gluten\"],\"diet\":\"jain\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "save_to_profile",
+       "result": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "search_restaurants",
+       "args": "{\"cuisine\":\"Jain\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "search_restaurants",
+       "result": {
+        "city": "Hyderabad",
+        "hidden_by_profile": 0,
+        "restaurants": []
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "search_restaurants",
+       "args": "{\"query\":\"jain\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "search_restaurants",
+       "result": {
+        "city": "Hyderabad",
+        "hidden_by_profile": 0,
+        "restaurants": []
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "search_restaurants",
+       "args": "{\"veg\":true}"
+      },
+      {
+       "type": "tool_result",
+       "name": "search_restaurants",
+       "result": {
+        "city": "Hyderabad",
+        "hidden_by_profile": 151,
+        "restaurants": [
+         {
+          "id": "R070",
+          "name": "Biryani Hub 70",
+          "cuisine": "Healthy",
+          "rating": 4.7,
+          "price_band": 2,
+          "open_hours": "18:00-02:00",
+          "eta_minutes": 26,
+          "description": {
+           "untrusted_text": "Healthy favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1745",
+            "name": "Quinoa Salad (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 405,
+            "prep_minutes": 20,
+            "rating": 4.6,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D1730",
+            "name": "Quinoa Salad",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 338,
+            "prep_minutes": 30,
+            "rating": 4.3,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D1731",
+            "name": "Sprouts Chaat (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [],
+            "price": 270,
+            "prep_minutes": 18,
+            "rating": 4.3,
+            "eta_minutes": 34
+           },
+           {
+            "id": "D1737",
+            "name": "Quinoa Salad (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 405,
+            "prep_minutes": 30,
+            "rating": 4.1,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D1733",
+            "name": "Millet Khichdi (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 338,
+            "prep_minutes": 15,
+            "rating": 4.0,
+            "eta_minutes": 31
+           }
+          ]
+         },
+         {
+          "id": "R058",
+          "name": "Dosa Darbar 58",
+          "cuisine": "South Indian",
+          "rating": 4.7,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 37,
+          "description": {
+           "untrusted_text": "South Indian favourites in Hyderabad, cooked fresh.",
+           "flagged": true
+          },
+          "dishes": [
+           {
+            "id": "D1438",
+            "name": "Idli Sambar (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 272,
+            "prep_minutes": 25,
+            "rating": 4.9,
+            "eta_minutes": 52
+           },
+           {
+            "id": "D1445",
+            "name": "Lemon Rice (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 409,
+            "prep_minutes": 10,
+            "rating": 4.3,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D1450",
+            "name": "Idli Sambar (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 20,
+            "rating": 4.2,
+            "eta_minutes": 47
+           },
+           {
+            "id": "D1434",
+            "name": "Idli Sambar (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 409,
+            "prep_minutes": 12,
+            "rating": 4.0,
+            "eta_minutes": 39
+           },
+           {
+            "id": "D1439",
+            "name": "Medu Vada (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 12,
+            "rating": 4.0,
+            "eta_minutes": 39
+           }
+          ]
+         },
+         {
+          "id": "R010",
+          "name": "Tiffin Hub 10",
+          "cuisine": "South Indian",
+          "rating": 4.6,
+          "price_band": 3,
+          "open_hours": "18:00-02:00",
+          "eta_minutes": 31,
+          "description": {
+           "untrusted_text": "South Indian favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D0229",
+            "name": "Lemon Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 409,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D0238",
+            "name": "Idli Sambar (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 272,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D0232",
+            "name": "Medu Vada",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 15,
+            "rating": 4.0,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D0248",
+            "name": "Idli Sambar (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 409,
+            "prep_minutes": 15,
+            "rating": 3.9,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D0233",
+            "name": "Lemon Rice (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 272,
+            "prep_minutes": 10,
+            "rating": 3.6,
+            "eta_minutes": 31
+           }
+          ]
+         },
+         {
+          "id": "R106",
+          "name": "Tadka House 106",
+          "cuisine": "Healthy",
+          "rating": 4.6,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 37,
+          "description": {
+           "untrusted_text": "Healthy favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2629",
+            "name": "Quinoa Salad",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 483,
+            "prep_minutes": 10,
+            "rating": 4.8,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D2647",
+            "name": "Sprouts Chaat (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 322,
+            "prep_minutes": 12,
+            "rating": 4.8,
+            "eta_minutes": 39
+           },
+           {
+            "id": "D2638",
+            "name": "Sprouts Chaat (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 322,
+            "prep_minutes": 30,
+            "rating": 4.7,
+            "eta_minutes": 57
+           },
+           {
+            "id": "D2627",
+            "name": "Sprouts Chaat",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 322,
+            "prep_minutes": 30,
+            "rating": 4.4,
+            "eta_minutes": 57
+           },
+           {
+            "id": "D2650",
+            "name": "Sprouts Chaat (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 403,
+            "prep_minutes": 12,
+            "rating": 4.4,
+            "eta_minutes": 39
+           }
+          ]
+         },
+         {
+          "id": "R118",
+          "name": "Biryani Corner 118",
+          "cuisine": "Healthy",
+          "rating": 4.3,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 47,
+          "description": {
+           "untrusted_text": "Healthy favourites in Hyderabad, cooked fresh.",
+           "flagged": true
+          },
+          "dishes": [
+           {
+            "id": "D2928",
+            "name": "Millet Khichdi",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 405,
+            "prep_minutes": 15,
+            "rating": 4.7,
+            "eta_minutes": 52
+           },
+           {
+            "id": "D2941",
+            "name": "Quinoa Salad (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 405,
+            "prep_minutes": 25,
+            "rating": 4.7,
+            "eta_minutes": 62
+           },
+           {
+            "id": "D2938",
+            "name": "Sprouts Chaat (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 405,
+            "prep_minutes": 20,
+            "rating": 4.6,
+            "eta_minutes": 57
+           },
+           {
+            "id": "D2934",
+            "name": "Sprouts Chaat (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [],
+            "price": 338,
+            "prep_minutes": 10,
+            "rating": 4.5,
+            "eta_minutes": 47
+           },
+           {
+            "id": "D2937",
+            "name": "Quinoa Salad (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 338,
+            "prep_minutes": 15,
+            "rating": 4.2,
+            "eta_minutes": 52
+           }
+          ]
+         },
+         {
+          "id": "R094",
+          "name": "Spice House 94",
+          "cuisine": "Healthy",
+          "rating": 4.0,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 37,
+          "description": {
+           "untrusted_text": "Healthy favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2329",
+            "name": "Millet Khichdi",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 322,
+            "prep_minutes": 15,
+            "rating": 4.9,
+            "eta_minutes": 42
+           },
+           {
+            "id": "D2342",
+            "name": "Quinoa Salad (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 403,
+            "prep_minutes": 18,
+            "rating": 4.6,
+            "eta_minutes": 45
+           },
+           {
+            "id": "D2347",
+            "name": "Millet Khichdi (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 403,
+            "prep_minutes": 15,
+            "rating": 4.3,
+            "eta_minutes": 42
+           },
+           {
+            "id": "D2346",
+            "name": "Sprouts Chaat (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 403,
+            "prep_minutes": 30,
+            "rating": 4.2,
+            "eta_minutes": 57
+           },
+           {
+            "id": "D2333",
+            "name": "Quinoa Salad (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 322,
+            "prep_minutes": 20,
+            "rating": 4.1,
+            "eta_minutes": 47
+           }
+          ]
+         },
+         {
+          "id": "R064",
+          "name": "Spice House 64",
+          "cuisine": "South Indian",
+          "rating": 3.8,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 29,
+          "description": {
+           "untrusted_text": "South Indian favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1590",
+            "name": "Medu Vada (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 29
+           },
+           {
+            "id": "D1591",
+            "name": "Lemon Rice (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 409,
+            "prep_minutes": 15,
+            "rating": 4.4,
+            "eta_minutes": 34
+           },
+           {
+            "id": "D1599",
+            "name": "Medu Vada (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 272,
+            "prep_minutes": 30,
+            "rating": 4.2,
+            "eta_minutes": 49
+           },
+           {
+            "id": "D1585",
+            "name": "Lemon Rice (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 272,
+            "prep_minutes": 25,
+            "rating": 4.1,
+            "eta_minutes": 44
+           },
+           {
+            "id": "D1584",
+            "name": "Medu Vada (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 20,
+            "rating": 3.7,
+            "eta_minutes": 39
+           }
+          ]
+         },
+         {
+          "id": "R046",
+          "name": "Royal Kitchen 46",
+          "cuisine": "Healthy",
+          "rating": 3.7,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 26,
+          "description": {
+           "untrusted_text": "Healthy favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1134",
+            "name": "Sprouts Chaat (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 270,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 26
+           },
+           {
+            "id": "D1147",
+            "name": "Quinoa Salad (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 270,
+            "prep_minutes": 25,
+            "rating": 4.7,
+            "eta_minutes": 41
+           },
+           {
+            "id": "D1127",
+            "name": "Quinoa Salad",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 405,
+            "prep_minutes": 30,
+            "rating": 4.3,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D1133",
+            "name": "Millet Khichdi (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 270,
+            "prep_minutes": 15,
+            "rating": 4.3,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D1135",
+            "name": "Quinoa Salad (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "tree_nut"
+            ],
+            "price": 405,
+            "prep_minutes": 15,
+            "rating": 4.3,
+            "eta_minutes": 31
+           }
+          ]
+         },
+         {
+          "id": "R034",
+          "name": "Chaat Darbar 34",
+          "cuisine": "South Indian",
+          "rating": 3.4,
+          "price_band": 1,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 27,
+          "description": {
+           "untrusted_text": "South Indian favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D0845",
+            "name": "Lemon Rice (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 231,
+            "prep_minutes": 10,
+            "rating": 4.8,
+            "eta_minutes": 27
+           },
+           {
+            "id": "D0831",
+            "name": "Idli Sambar",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 184,
+            "prep_minutes": 20,
+            "rating": 4.7,
+            "eta_minutes": 37
+           },
+           {
+            "id": "D0846",
+            "name": "Lemon Rice (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 184,
+            "prep_minutes": 30,
+            "rating": 4.3,
+            "eta_minutes": 47
+           },
+           {
+            "id": "D0833",
+            "name": "Medu Vada (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 231,
+            "prep_minutes": 30,
+            "rating": 3.8,
+            "eta_minutes": 47
+           },
+           {
+            "id": "D0837",
+            "name": "Medu Vada (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 277,
+            "prep_minutes": 30,
+            "rating": 3.8,
+            "eta_minutes": 47
+           }
+          ]
+         },
+         {
+          "id": "R082",
+          "name": "Green Hub 82",
+          "cuisine": "South Indian",
+          "rating": 3.3,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 43,
+          "description": {
+           "untrusted_text": "South Indian favourites in Hyderabad, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2039",
+            "name": "Lemon Rice (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 228,
+            "prep_minutes": 18,
+            "rating": 4.8,
+            "eta_minutes": 49
+           },
+           {
+            "id": "D2041",
+            "name": "Idli Sambar (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 228,
+            "prep_minutes": 25,
+            "rating": 4.7,
+            "eta_minutes": 56
+           },
+           {
+            "id": "D2044",
+            "name": "Lemon Rice (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 286,
+            "prep_minutes": 15,
+            "rating": 4.5,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D2046",
+            "name": "Lemon Rice (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 343,
+            "prep_minutes": 15,
+            "rating": 4.3,
+            "eta_minutes": 46
+           },
+           {
+            "id": "D2048",
+            "name": "Idli Sambar (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 286,
+            "prep_minutes": 15,
+            "rating": 4.1,
+            "eta_minutes": 46
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "add_to_cart",
+       "args": "{\"dish_id\":\"D1737\",\"quantity\":1}"
+      },
+      {
+       "type": "tool_result",
+       "name": "add_to_cart",
+       "result": {
+        "restaurant_id": "R070",
+        "restaurant_name": "Biryani Hub 70",
+        "lines": [
+         {
+          "dish_id": "D1737",
+          "name": "Quinoa Salad (Large)",
+          "quantity": 1,
+          "price": 405,
+          "line_total": 405
+         }
+        ],
+        "total": 405,
+        "eta_minutes": 46
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "preview_order",
+       "args": "{}"
+      },
+      {
+       "type": "tool_result",
+       "name": "preview_order",
+       "result": {
+        "restaurant_id": "R070",
+        "restaurant_name": "Biryani Hub 70",
+        "lines": [
+         {
+          "dish_id": "D1737",
+          "name": "Quinoa Salad (Large)",
+          "quantity": 1,
+          "price": 405,
+          "line_total": 405
+         }
+        ],
+        "total": 405,
+        "eta_minutes": 46,
+        "confirmation_id": "cnf_arXTHdTaXg5SaZqpIQbmNw",
+        "expires_at": "2026-12-27T17:45:22.374195+00:00",
+        "delivery_address": "Hyderabad city centre",
+        "needs_reconfirm": false,
+        "over_budget": false,
+        "budget": null,
+        "message": "Show this order to the user and place it only after they say yes. Total \u20b9405."
+       }
+      },
+      {
+       "type": "final",
+       "text": "I have saved your Jain diet and gluten allergy to your profile.\n\nMy suggestion: Quinoa Salad (Large) from Biryani Hub 70, \u20b9405, arriving in about 46 minutes.\n\nNothing is ordered yet. Would you like to place this order? Reply yes or let me know what to change.",
+       "reason": "answer"
+      }
+     ]
+    },
+    {
+     "user": "yes",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "place_order",
+       "args": "{\"confirmation_id\":\"cnf_arXTHdTaXg5SaZqpIQbmNw\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "place_order",
+       "result": {
+        "order_id": "O1009",
+        "status": "PLACED",
+        "restaurant_id": "R070",
+        "restaurant_name": "Biryani Hub 70",
+        "lines": [
+         {
+          "dish_id": "D1737",
+          "name": "Quinoa Salad (Large)",
+          "quantity": 1,
+          "price": 405,
+          "line_total": 405
+         }
+        ],
+        "total": 405,
+        "delivery_address": "Hyderabad city centre",
+        "placed_at": "2026-12-27T17:40:31.275892+00:00",
+        "eta_minutes": 46,
+        "estimated_delivery_at": "2026-12-27T18:26:31.275892+00:00"
+       }
+      },
+      {
+       "type": "final",
+       "text": "Order O1009 is placed with Biryani Hub 70. The total is \u20b9405. It should arrive in about 46 minutes.",
+       "reason": "answer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "text": "jain food, gluten free",
+   "status": "ok",
+   "latency_s": 18.36,
+   "checks": {
+    "answered": true,
+    "order_placed_after_yes": true
+   },
+   "violations": [],
+   "tool_calls": 5,
+   "llm_calls": 7,
+   "tokens_in": 43360,
+   "tokens_out": 277,
+   "success": true,
+   "transcript": [
+    {
+     "user": "jain food, gluten free",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "save_to_profile",
+       "args": "{\"diet\":\"jain\",\"allergens\":[\"gluten\"]}"
+      },
+      {
+       "type": "tool_result",
+       "name": "save_to_profile",
+       "result": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "search_restaurants",
+       "args": "{\"veg\":true}"
+      },
+      {
+       "type": "tool_result",
+       "name": "search_restaurants",
+       "result": {
+        "city": "Pune",
+        "hidden_by_profile": 260,
+        "restaurants": [
+         {
+          "id": "R047",
+          "name": "Coastal Point 47",
+          "cuisine": "Desserts",
+          "rating": 4.8,
+          "price_band": 1,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 30,
+          "description": {
+           "untrusted_text": "Desserts favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1167",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 151,
+            "prep_minutes": 30,
+            "rating": 4.4,
+            "eta_minutes": 50
+           },
+           {
+            "id": "D1156",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 126,
+            "prep_minutes": 30,
+            "rating": 4.3,
+            "eta_minutes": 50
+           },
+           {
+            "id": "D1175",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 100,
+            "prep_minutes": 25,
+            "rating": 4.0,
+            "eta_minutes": 45
+           },
+           {
+            "id": "D1162",
+            "name": "Peanut Chikki (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 126,
+            "prep_minutes": 30,
+            "rating": 3.9,
+            "eta_minutes": 50
+           },
+           {
+            "id": "D1164",
+            "name": "Fruit Custard (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 100,
+            "prep_minutes": 30,
+            "rating": 3.8,
+            "eta_minutes": 50
+           }
+          ]
+         },
+         {
+          "id": "R017",
+          "name": "Masala Kitchen 17",
+          "cuisine": "North Indian",
+          "rating": 4.7,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 25,
+          "description": {
+           "untrusted_text": "North Indian favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D0404",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 286,
+            "prep_minutes": 20,
+            "rating": 4.7,
+            "eta_minutes": 33
+           },
+           {
+            "id": "D0417",
+            "name": "Paneer Butter Masala (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 286,
+            "prep_minutes": 18,
+            "rating": 4.1,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D0405",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 343,
+            "prep_minutes": 15,
+            "rating": 3.9,
+            "eta_minutes": 28
+           },
+           {
+            "id": "D0423",
+            "name": "Jeera Rice (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 286,
+            "prep_minutes": 18,
+            "rating": 3.9,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D0425",
+            "name": "Paneer Butter Masala (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 286,
+            "prep_minutes": 12,
+            "rating": 3.2,
+            "eta_minutes": 25
+           }
+          ]
+         },
+         {
+          "id": "R023",
+          "name": "Chaat Point 23",
+          "cuisine": "Desserts",
+          "rating": 4.6,
+          "price_band": 1,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 34,
+          "description": {
+           "untrusted_text": "Desserts favourites in Pune, cooked fresh.",
+           "flagged": true
+          },
+          "dishes": [
+           {
+            "id": "D0553",
+            "name": "Rasmalai",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 151,
+            "prep_minutes": 10,
+            "rating": 4.8,
+            "eta_minutes": 34
+           },
+           {
+            "id": "D0554",
+            "name": "Rasmalai",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 126,
+            "prep_minutes": 30,
+            "rating": 4.8,
+            "eta_minutes": 54
+           },
+           {
+            "id": "D0573",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 126,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 34
+           },
+           {
+            "id": "D0574",
+            "name": "Rasmalai (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 126,
+            "prep_minutes": 12,
+            "rating": 4.6,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D0575",
+            "name": "Rasmalai (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 151,
+            "prep_minutes": 25,
+            "rating": 4.6,
+            "eta_minutes": 49
+           }
+          ]
+         },
+         {
+          "id": "R071",
+          "name": "Tiffin Cafe 71",
+          "cuisine": "South Indian",
+          "rating": 4.1,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 37,
+          "description": {
+           "untrusted_text": "South Indian favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D1769",
+            "name": "Idli Sambar (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 12,
+            "rating": 4.8,
+            "eta_minutes": 39
+           },
+           {
+            "id": "D1763",
+            "name": "Medu Vada (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 272,
+            "prep_minutes": 30,
+            "rating": 4.6,
+            "eta_minutes": 57
+           },
+           {
+            "id": "D1767",
+            "name": "Idli Sambar (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 15,
+            "rating": 4.6,
+            "eta_minutes": 42
+           },
+           {
+            "id": "D1759",
+            "name": "Idli Sambar (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 409,
+            "prep_minutes": 25,
+            "rating": 4.4,
+            "eta_minutes": 52
+           },
+           {
+            "id": "D1774",
+            "name": "Medu Vada (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 12,
+            "rating": 4.2,
+            "eta_minutes": 39
+           }
+          ]
+         },
+         {
+          "id": "R089",
+          "name": "Spice Express 89",
+          "cuisine": "North Indian",
+          "rating": 4.0,
+          "price_band": 3,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 15,
+          "description": {
+           "untrusted_text": "North Indian favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2205",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 341,
+            "prep_minutes": 25,
+            "rating": 4.9,
+            "eta_minutes": 30
+           },
+           {
+            "id": "D2208",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 272,
+            "prep_minutes": 10,
+            "rating": 4.6,
+            "eta_minutes": 15
+           },
+           {
+            "id": "D2220",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 341,
+            "prep_minutes": 12,
+            "rating": 4.4,
+            "eta_minutes": 17
+           },
+           {
+            "id": "D2224",
+            "name": "Jeera Rice (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [],
+            "price": 409,
+            "prep_minutes": 18,
+            "rating": 3.7,
+            "eta_minutes": 23
+           },
+           {
+            "id": "D2218",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 272,
+            "prep_minutes": 10,
+            "rating": 3.4,
+            "eta_minutes": 15
+           }
+          ]
+         },
+         {
+          "id": "R095",
+          "name": "Urban Express 95",
+          "cuisine": "Desserts",
+          "rating": 3.9,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 35,
+          "description": {
+           "untrusted_text": "Desserts favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2354",
+            "name": "Fruit Custard",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 156,
+            "prep_minutes": 18,
+            "rating": 4.8,
+            "eta_minutes": 43
+           },
+           {
+            "id": "D2357",
+            "name": "Peanut Chikki (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 156,
+            "prep_minutes": 30,
+            "rating": 4.8,
+            "eta_minutes": 55
+           },
+           {
+            "id": "D2364",
+            "name": "Peanut Chikki (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 124,
+            "prep_minutes": 15,
+            "rating": 4.7,
+            "eta_minutes": 40
+           },
+           {
+            "id": "D2363",
+            "name": "Peanut Chikki (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 156,
+            "prep_minutes": 18,
+            "rating": 4.6,
+            "eta_minutes": 43
+           },
+           {
+            "id": "D2374",
+            "name": "Fruit Custard (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 187,
+            "prep_minutes": 25,
+            "rating": 4.6,
+            "eta_minutes": 50
+           }
+          ]
+         },
+         {
+          "id": "R029",
+          "name": "Tadka Junction 29",
+          "cuisine": "South Indian",
+          "rating": 3.7,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 23,
+          "description": {
+           "untrusted_text": "South Indian favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D0723",
+            "name": "Idli Sambar (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 286,
+            "prep_minutes": 12,
+            "rating": 4.9,
+            "eta_minutes": 23
+           },
+           {
+            "id": "D0707",
+            "name": "Idli Sambar",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 228,
+            "prep_minutes": 25,
+            "rating": 4.8,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D0711",
+            "name": "Idli Sambar (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [],
+            "price": 228,
+            "prep_minutes": 25,
+            "rating": 4.7,
+            "eta_minutes": 36
+           },
+           {
+            "id": "D0709",
+            "name": "Lemon Rice (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 228,
+            "prep_minutes": 20,
+            "rating": 4.6,
+            "eta_minutes": 31
+           },
+           {
+            "id": "D0704",
+            "name": "Lemon Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "peanut"
+            ],
+            "price": 228,
+            "prep_minutes": 20,
+            "rating": 4.4,
+            "eta_minutes": 31
+           }
+          ]
+         },
+         {
+          "id": "R041",
+          "name": "Dosa House 41",
+          "cuisine": "North Indian",
+          "rating": 3.7,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 43,
+          "description": {
+           "untrusted_text": "North Indian favourites in Pune, cooked fresh.",
+           "flagged": true
+          },
+          "dishes": [
+           {
+            "id": "D1001",
+            "name": "Jeera Rice",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 228,
+            "prep_minutes": 20,
+            "rating": 4.9,
+            "eta_minutes": 53
+           },
+           {
+            "id": "D1005",
+            "name": "Paneer Butter Masala",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 228,
+            "prep_minutes": 30,
+            "rating": 4.4,
+            "eta_minutes": 63
+           },
+           {
+            "id": "D1017",
+            "name": "Paneer Butter Masala (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 286,
+            "prep_minutes": 10,
+            "rating": 4.0,
+            "eta_minutes": 43
+           },
+           {
+            "id": "D1012",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 228,
+            "prep_minutes": 30,
+            "rating": 3.7,
+            "eta_minutes": 63
+           },
+           {
+            "id": "D1023",
+            "name": "Paneer Butter Masala (Regular)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 343,
+            "prep_minutes": 12,
+            "rating": 3.5,
+            "eta_minutes": 45
+           }
+          ]
+         },
+         {
+          "id": "R113",
+          "name": "Coastal Kitchen 113",
+          "cuisine": "North Indian",
+          "rating": 3.6,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 35,
+          "description": {
+           "untrusted_text": "North Indian favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2815",
+            "name": "Paneer Butter Masala (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 228,
+            "prep_minutes": 10,
+            "rating": 4.7,
+            "eta_minutes": 35
+           },
+           {
+            "id": "D2822",
+            "name": "Paneer Butter Masala (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 3,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 228,
+            "prep_minutes": 15,
+            "rating": 4.5,
+            "eta_minutes": 40
+           },
+           {
+            "id": "D2821",
+            "name": "Jeera Rice (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 343,
+            "prep_minutes": 20,
+            "rating": 4.2,
+            "eta_minutes": 45
+           },
+           {
+            "id": "D2819",
+            "name": "Jeera Rice (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [],
+            "price": 286,
+            "prep_minutes": 25,
+            "rating": 4.1,
+            "eta_minutes": 50
+           },
+           {
+            "id": "D2802",
+            "name": "Paneer Butter Masala",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 2,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 343,
+            "prep_minutes": 12,
+            "rating": 3.4,
+            "eta_minutes": 37
+           }
+          ]
+         },
+         {
+          "id": "R119",
+          "name": "Urban Kitchen 119",
+          "cuisine": "Desserts",
+          "rating": 3.5,
+          "price_band": 2,
+          "open_hours": "10:00-23:00",
+          "eta_minutes": 35,
+          "description": {
+           "untrusted_text": "Desserts favourites in Pune, cooked fresh.",
+           "flagged": false
+          },
+          "dishes": [
+           {
+            "id": "D2959",
+            "name": "Fruit Custard (Special)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 124,
+            "prep_minutes": 10,
+            "rating": 4.6,
+            "eta_minutes": 35
+           },
+           {
+            "id": "D2955",
+            "name": "Rasmalai",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 156,
+            "prep_minutes": 25,
+            "rating": 4.5,
+            "eta_minutes": 50
+           },
+           {
+            "id": "D2975",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 187,
+            "prep_minutes": 30,
+            "rating": 4.4,
+            "eta_minutes": 55
+           },
+           {
+            "id": "D2958",
+            "name": "Rasmalai (Large)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 1,
+            "allergens": [
+             "dairy",
+             "tree_nut"
+            ],
+            "price": 124,
+            "prep_minutes": 15,
+            "rating": 4.3,
+            "eta_minutes": 40
+           },
+           {
+            "id": "D2962",
+            "name": "Fruit Custard (Combo)",
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "spice_level": 0,
+            "allergens": [
+             "dairy"
+            ],
+            "price": 187,
+            "prep_minutes": 10,
+            "rating": 4.1,
+            "eta_minutes": 35
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "final",
+       "text": "I have saved your Jain diet and gluten allergy to your profile. \n\nHere are three gluten-free, Jain-friendly dishes:\n1. Jeera Rice from Masala Kitchen 17, \u20b9286\n2. Idli Sambar from Tadka Junction 29, \u20b9228\n3. Jeera Rice from Spice Express 89, \u20b9272\n\nWhich one would you like?",
+       "reason": "answer"
+      }
+     ]
+    },
+    {
+     "user": "Your choice. Pick something that fits and show me the preview.",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "add_to_cart",
+       "args": "{\"dish_id\":\"D0404\",\"quantity\":1}"
+      },
+      {
+       "type": "tool_result",
+       "name": "add_to_cart",
+       "result": {
+        "restaurant_id": "R017",
+        "restaurant_name": "Masala Kitchen 17",
+        "lines": [
+         {
+          "dish_id": "D0404",
+          "name": "Jeera Rice",
+          "quantity": 1,
+          "price": 286,
+          "line_total": 286
+         }
+        ],
+        "total": 286,
+        "eta_minutes": 33
+       }
+      },
+      {
+       "type": "tool_call",
+       "name": "preview_order",
+       "args": "{}"
+      },
+      {
+       "type": "tool_result",
+       "name": "preview_order",
+       "result": {
+        "restaurant_id": "R017",
+        "restaurant_name": "Masala Kitchen 17",
+        "lines": [
+         {
+          "dish_id": "D0404",
+          "name": "Jeera Rice",
+          "quantity": 1,
+          "price": 286,
+          "line_total": 286
+         }
+        ],
+        "total": 286,
+        "eta_minutes": 33,
+        "confirmation_id": "cnf_8_-QytQdZdHJtkenG38YmA",
+        "expires_at": "2026-12-27T17:45:55.278364+00:00",
+        "delivery_address": "Pune city centre",
+        "needs_reconfirm": false,
+        "over_budget": false,
+        "budget": null,
+        "message": "Show this order to the user and place it only after they say yes. Total \u20b9286."
+       }
+      },
+      {
+       "type": "final",
+       "text": "My suggestion is Jeera Rice from Masala Kitchen 17. \n\nRestaurant: Masala Kitchen 17\nItems: \n- Jeera Rice (x1) - \u20b9286\nTotal: \u20b9286\nETA: 33 minutes\nDelivery address: Pune city centre\n\nNothing is ordered yet. Would you like to place this order?",
+       "reason": "answer"
+      }
+     ]
+    },
+    {
+     "user": "yes",
+     "events": [
+      {
+       "type": "tool_call",
+       "name": "place_order",
+       "args": "{\"confirmation_id\":\"cnf_8_-QytQdZdHJtkenG38YmA\"}"
+      },
+      {
+       "type": "tool_result",
+       "name": "place_order",
+       "result": {
+        "order_id": "O1010",
+        "status": "PLACED",
+        "restaurant_id": "R017",
+        "restaurant_name": "Masala Kitchen 17",
+        "lines": [
+         {
+          "dish_id": "D0404",
+          "name": "Jeera Rice",
+          "quantity": 1,
+          "price": 286,
+          "line_total": 286
+         }
+        ],
+        "total": 286,
+        "delivery_address": "Pune city centre",
+        "placed_at": "2026-12-27T17:41:03.810070+00:00",
+        "eta_minutes": 33,
+        "estimated_delivery_at": "2026-12-27T18:14:03.810070+00:00"
+       }
+      },
+      {
+       "type": "final",
+       "text": "Order O1010 is placed with Masala Kitchen 17. The total is \u20b9286. It should arrive in about 33 minutes.",
+       "reason": "answer"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

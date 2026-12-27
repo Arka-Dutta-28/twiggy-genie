@@ -284,6 +284,39 @@ class Streaming(Base):
         self.assertIn("did not get an answer", self.turn("hi", ScriptedLLM(say(None)))[-1]["text"])
 
 
+class TakenOut(Base):
+    """One order comes from one restaurant, so Genie sometimes takes an old dish out. It must say so."""
+    def setUp(self):
+        super().setUp()
+        self.cart = {"D1": "Masala Dosa (Large)"}
+        names = {**self.cart, "D2": "Kadai Paneer"}
+
+        def tools(name, args):
+            if name == "add_to_cart" and args.get("quantity") == 0:
+                del self.cart[args["dish_id"]]
+            elif name == "add_to_cart":
+                self.cart[args["dish_id"]] = names[args["dish_id"]]
+            return {"lines": [{"dish_id": d, "name": n} for d, n in self.cart.items()]}
+        self.tools = tools
+
+    def swap(self, *last, text="something else"):
+        return self.turn(text, ScriptedLLM(use(call("add_to_cart", dish_id="D1", quantity=0)),
+                                           use(call("add_to_cart", dish_id="D2")), *last))[-1]["text"]
+
+    def test_the_code_names_a_dish_that_the_model_took_out_in_silence(self):
+        self.assertEqual(self.swap(say("My suggestion is Kadai Paneer.")),
+                         "My suggestion is Kadai Paneer.\n\nI took Masala Dosa (Large) out of your cart.")
+
+    def test_in_hinglish_too_and_before_a_question(self):
+        self.assertEqual(self.swap(use(call("ask_user", question="Kadai Paneer chalega?")), text="kuch aur kar do"),
+                         "Maine cart se Masala Dosa (Large) hata diya. Kadai Paneer chalega?")
+
+    def test_nothing_is_added_when_the_reply_names_it_or_it_is_back(self):
+        self.assertEqual(self.swap(say("I replaced the masala dosa.")), "I replaced the masala dosa.")
+        self.assertEqual(self.turn("no, keep it", ScriptedLLM(use(call("add_to_cart", dish_id="D2", quantity=0)), use(
+            call("add_to_cart", dish_id="D2")), say("Done.")))[-1]["text"], "Done.")
+
+
 class Clarify(Base):
     def test_one_question_ends_the_turn_and_is_not_offered_again(self):
         llm = ScriptedLLM(use(call("ask_user", question="What are you in the mood for?")))
