@@ -88,6 +88,7 @@ pre { padding: .75rem; max-height: 18rem; overflow: auto; background: #fff; font
   <div id="log" role="log" aria-label="Chat with Genie" tabindex="0"></div>
   <form id="say">
     <input id="text" aria-label="Message to Genie" placeholder="Something spicy under ₹300, here in 30 minutes" maxlength="1000" autocomplete="off" required>
+    <button id="mic" type="button" hidden>Speak</button>
     <button id="send">Send</button>
   </form>
 </main>
@@ -168,18 +169,51 @@ $("log-out").onclick = logOut;
 async function openChat() {
   me = await (await api("GET", "/api/me")).json();
   drawCart(await (await api("GET", "/api/cart")).json());
-  $("profile").textContent = [me.diet, ...me.allergens.map(a => `no ${a}`), me.city].join(", ");
+  drawProfile();
   door.hidden = true;
   $("chat").hidden = false;
   $("text").focus();
 }
 
+function drawProfile() {
+  $("profile").textContent = [me.diet, ...me.allergens.map(a => `no ${a}`), me.city].join(", ");
+}
+
+// Voice: the browser itself turns speech into text and text into speech. A spoken message goes the same way as a
+// typed one, so a spoken yes meets the same checks. A browser without speech recognition (Firefox) shows no button.
+const Ear = window.SpeechRecognition || window.webkitSpeechRecognition;
+let spoken = false;  // a spoken message gets a spoken reply
+if (Ear) {
+  const ear = new Ear();
+  ear.lang = "en-IN";  // it often mishears Hindi words; a misheard yes orders nothing
+  ear.onstart = () => $("mic").textContent = "Listening";
+  ear.onend = () => $("mic").textContent = "Speak";
+  ear.onerror = e => add(log, "p", `I did not hear that (${e.error}). Try again, or type.`, "error");
+  ear.onresult = e => {
+    $("text").value = e.results[0][0].transcript;
+    spoken = true;
+    $("say").requestSubmit();
+  };
+  $("mic").onclick = () => {
+    speechSynthesis.cancel();
+    if ($("mic").textContent === "Speak") ear.start(); else ear.stop();
+  };
+  $("mic").hidden = false;
+}
+
+function sayAloud(text) {
+  const words = new SpeechSynthesisUtterance(text);
+  words.lang = "en-IN";
+  speechSynthesis.speak(words);
+}
+
 $("say").onsubmit = async e => {
   e.preventDefault();
-  const text = $("text").value;
+  const text = $("text").value, aloud = spoken;
   let reply, step, ended;
+  spoken = false;
   $("text").value = "";
-  $("send").disabled = log.ariaBusy = true;
+  $("send").disabled = $("mic").disabled = log.ariaBusy = true;
   add(log, "p", text, "user");
   try {
     const r = await api("POST", "/api/genie/chat", {text, new: fresh});
@@ -199,6 +233,7 @@ $("say").onsubmit = async e => {
         $("wait").hidden = !ev.awaiting_yes;
         if (ev.type === "error") throw new Error(ev.text);
         ended = true;
+        if (aloud) sayAloud(ev.text);
         if (!reply || ev.reason !== "answer") add(log, "p", ev.text);
       }
       log.scrollTop = log.scrollHeight;
@@ -209,7 +244,7 @@ $("say").onsubmit = async e => {
     $("text").value = text;
   }
   log.scrollTop = log.scrollHeight;
-  $("send").disabled = log.ariaBusy = false;
+  $("send").disabled = $("mic").disabled = log.ariaBusy = false;
 };
 
 async function* events(body) {  // server-sent events: "data: {json}" and a blank line
@@ -225,7 +260,8 @@ async function* events(body) {  // server-sent events: "data: {json}" and a blan
 
 function finishStep(step, {name, result: r}) {  // one line per call; it opens to the full result
   const found = r.restaurants || r.dishes;
-  add(step.firstChild, "b", r.error ? r.reason || r.error : found ? `${found.length} found` : rupees(r.total), r.error && "error");
+  if (r.allergens) { Object.assign(me, r); drawProfile(); }  // save_to_profile
+  add(step.firstChild, "b", r.error ? r.reason || r.error : found ? `${found.length} found` : r.allergens ? "saved" : rupees(r.total), r.error && "error");
   add(step, "pre", JSON.stringify(r, null, 1));
   if (name === "place_order" && !r.error) drawCart({lines: []});
   else if (r.lines && !r.order_id) drawCart(r);
