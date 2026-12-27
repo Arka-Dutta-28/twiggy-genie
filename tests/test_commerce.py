@@ -84,6 +84,13 @@ class Profiles(unittest.TestCase):
         self.assertIsNone(auth.login(email, "wrong password"))
         self.assertIsNone(auth.user_for_token("not-a-token"))
 
+    def test_an_expired_login_token_is_refused(self):
+        token = auth.create_user(auth.normalize_profile("veg", [], "Pune", None))
+        user = auth.user_for_token(token)
+        with pool.connection() as conn:
+            conn.execute("UPDATE tokens SET expires_at = now() - interval '1 second' WHERE user_id = %s", (user["id"],))
+        self.assertIsNone(auth.user_for_token(token))
+
 
 class Catalogue(unittest.TestCase):
     def test_search_respects_profile_and_filters(self):
@@ -242,6 +249,28 @@ class Confirmation(unittest.TestCase):
         for t in threads:
             t.join()
         self.assertEqual(sum(r is not None for r in results), 1)
+
+    def test_two_previews_of_one_cart_at_the_same_moment_make_one_order(self):
+        """Both ids are valid, so only the lock on the user's row stops the second order. Without the lock, 39 of
+        40 tries made two orders (27 Dec), so five tries are enough to see it."""
+        for _ in range(5):
+            user, orders = make_user(), []
+            ids = [self.cart_and_preview(user)["confirmation_id"], commerce.preview_order(user)["confirmation_id"]]
+            start = threading.Barrier(2)
+
+            def place(confirmation_id):
+                start.wait()
+                try:
+                    orders.append(commerce.place_order(user, confirmation_id))
+                except Refused:
+                    pass
+
+            threads = [threading.Thread(target=place, args=(i,)) for i in ids]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(len(orders), 1)
 
 
 if __name__ == "__main__":
