@@ -13,6 +13,11 @@ TOKEN_DAYS = 30  # so a grader can come back to a test token; after that, a new 
 _CITY_NAMES = {c.lower(): c for c in CITY_CENTRES} | {
     "bangalore": "Bengaluru", "bombay": "Mumbai", "new delhi": "Delhi", "madras": "Chennai", "poona": "Pune"}
 
+# README gives these two logins to everyone. Each login starts again from this profile and an empty cart, so an
+# allergy that one visitor names in the chat, or a dish that they leave behind, does not reach the next one.
+DEMO = {"demo-veg@example.com": ("veg", ["peanut"], "Bengaluru", 500, "12 MG Road, Bengaluru"),
+        "demo-nonveg@example.com": ("nonveg", [], "Hyderabad", 3000, "7 Banjara Hills, Hyderabad")}
+
 
 def normalize_profile(diet, allergens, city, budget, address=None):
     """-> clean profile fields, or ValueError with a sentence the API returns as a 422."""
@@ -61,11 +66,16 @@ def create_user(profile, email=None, password=None, name=""):
 
 def login(email, password):
     """-> a new token, or None. Same answer for an unknown email and a wrong password."""
+    email = email.strip().lower()
     with pool.connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT id, password_hash FROM users WHERE email = %s", (email.strip().lower(),))
+        cur.execute("SELECT id, password_hash FROM users WHERE email = %s", (email,))
         user = cur.fetchone()
         if not user or not user["password_hash"] or not check_password(password, user["password_hash"]):
             return None
+        if email in DEMO:
+            cur.execute("UPDATE users SET diet = %s, allergens = %s, city = %s, budget = %s, address = %s WHERE id = %s",
+                        (*DEMO[email], user["id"]))
+            cur.execute("DELETE FROM cart_items WHERE user_id = %s", (user["id"],))
         return _issue_token(cur, user["id"])
 
 

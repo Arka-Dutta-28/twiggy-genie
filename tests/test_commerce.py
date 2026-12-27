@@ -5,6 +5,7 @@ import os
 import threading
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 if "DATABASE_URL" not in os.environ:
     raise unittest.SkipTest("DATABASE_URL not set")
@@ -83,6 +84,17 @@ class Profiles(unittest.TestCase):
         self.assertTrue(auth.user_for_token(auth.login(email.upper(), "correct horse")))
         self.assertIsNone(auth.login(email, "wrong password"))
         self.assertIsNone(auth.user_for_token("not-a-token"))
+
+    def test_a_shared_demo_login_starts_again_from_its_own_profile(self):
+        email = f"demo{os.urandom(4).hex()}@example.com"
+        auth.create_user(auth.normalize_profile("nonveg", [], "Bengaluru", None), email=email, password="twiggy-demo-1")
+        user = auth.user_for_token(auth.login(email, "twiggy-demo-1"))
+        commerce.add_to_cart(user, SAFE["id"])
+        auth.update_profile(user, auth.normalize_profile("jain", ["soy"], "Pune", 1))  # what one visitor leaves behind
+        with mock.patch.dict(auth.DEMO, {email: ("nonveg", [], "Bengaluru", 3000, "Bengaluru city centre")}):
+            user = auth.user_for_token(auth.login(email, "twiggy-demo-1"))
+        self.assertEqual((user["diet"], user["allergens"], user["city"], user["budget"]), ("nonveg", [], "Bengaluru", 3000))
+        self.assertEqual(commerce.view_cart(user)["lines"], [])
 
     def test_an_expired_login_token_is_refused(self):
         token = auth.create_user(auth.normalize_profile("veg", [], "Pune", None))
