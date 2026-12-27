@@ -18,7 +18,7 @@ from fastapi.sse import EventSourceResponse
 from psycopg.types.json import Json
 from pydantic import BaseModel, StringConstraints
 
-from app import auth
+from app import auth, commerce
 from app.db import pool
 from app.mcp_server import PUBLIC_URL
 from genie.agent import Session, run_turn
@@ -47,6 +47,9 @@ def load_session(user, new):
     # The LLM is a third party, so it gets what it needs to choose food, and no name or email. (The
     # delivery address does reach it, inside preview_order's result, so Genie can read it back.)
     profile = {k: user[k] for k in ("diet", "allergens", "city", "budget")}
+    profile["recent_orders"] = [  # newest first, for "my usual"
+        {"restaurant": o["restaurant_name"], "dishes": [{k: x[k] for k in ("dish_id", "name", "quantity")} for x in o["lines"]]}
+        for o in commerce.list_orders(user)[:3]]
     with pool.connection() as conn:
         row = conn.execute("SELECT state FROM genie_sessions WHERE user_id = %s", (user["id"],)).fetchone()
     return Session(profile, **(row["state"] if row and not new else {}))

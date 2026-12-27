@@ -62,10 +62,10 @@ class Chat(unittest.TestCase):
         self.token = self.sign_up()
         self.seen = []
 
-    def sign_up(self):
+    def sign_up(self, allergens=("peanut",)):
         return json.load(http("POST", "/api/auth/signup", body={
             "email": f"secret{time.time_ns()}@example.com", "password": "password1", "name": "Hidden Name",
-            "city": "Bengaluru", "diet": "veg", "allergens": ["peanut"], "budget": 500}))["token"]
+            "city": "Bengaluru", "diet": "veg", "allergens": allergens, "budget": 500}))["token"]
 
     def llm(self, *steps):
         """Patch the LLM: each step is a text (streamed in two pieces), a function of the messages, or an error."""
@@ -109,6 +109,22 @@ class Chat(unittest.TestCase):
         self.assertIn("contains peanut", ev[1]["result"]["error"])
         self.assertIn("contains peanut", self.seen[-1][-1]["content"])
         self.assertEqual(json.load(http("GET", "/api/cart", self.token))["lines"], [])
+
+    def test_an_allergy_from_the_chat_is_saved_and_then_the_server_refuses_it(self):
+        self.token = self.sign_up(allergens=())
+        ev = self.say("lemon rice, no peanuts", use("save_to_profile", allergens=["peanut"]),
+                      use("add_to_cart", dish_id=LEMON_RICE), "That has peanut.")
+        self.assertEqual(ev[1]["result"], {"diet": "veg", "allergens": ["peanut"]})
+        self.assertIn("contains peanut", ev[3]["result"]["error"])
+        ev = self.say("peanuts are fine, and I eat meat", use("save_to_profile", allergens=[], diet="nonveg"), "Hm.")
+        self.assertEqual(ev[1]["result"], {"diet": "veg", "allergens": ["peanut"]})  # a chat can only forbid more
+        self.assertNotIn("secret", json.dumps(self.seen))
+
+    def test_the_last_orders_reach_the_llm_for_my_usual(self):
+        self.preview()
+        self.say("yes", place)
+        self.say("my usual", "The dosa again?")
+        self.assertIn(DOSA, self.seen[-1][0]["content"].split("recent_orders")[1])
 
     def test_when_the_llm_fails_a_yes_can_be_sent_again_but_a_no_is_never_forgotten(self):
         self.preview()

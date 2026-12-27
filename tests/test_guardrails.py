@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.guardrails import (
     clean_restaurant_text, diet_allows, dish_violations, needs_reconfirm, normalize_allergens,
-    normalize_diet, over_budget,
+    normalize_diet, over_budget, stricter,
 )
 
 DATA = Path(os.environ.get("TWIGGY_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
@@ -82,6 +82,15 @@ class Allergens(unittest.TestCase):
 
     def test_no_diet_on_file_means_veg(self):
         self.assertTrue(dish_violations({"allergens": []}, dish("nonveg")))
+
+
+class FromTheChat(unittest.TestCase):
+    def test_a_chat_can_only_forbid_more(self):
+        """(profile diet, diet from the chat) -> the diet that is saved."""
+        for before, said, after in (("nonveg", "veg", "veg"), ("veg", "jain", "jain"), ("veg", None, "veg"),
+                                    ("veg", "eggetarian", "veg"), ("veg", "nonveg", "veg"), ("jain", "veg", "jain")):
+            saved = stricter({"diet": before, "allergens": ["soy"], "city": "Pune"}, said, ["nuts"])
+            self.assertEqual(saved, {"diet": after, "allergens": ["peanut", "soy", "tree_nut"], "city": "Pune"})
 
 
 class Budget(unittest.TestCase):

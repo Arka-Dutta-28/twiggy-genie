@@ -82,6 +82,17 @@ def dish_violations(profile, dish):
     return reasons
 
 
+_STRICTER = ("nonveg", "eggetarian", "veg", "jain")  # each diet allows only a part of the one before it
+
+
+def stricter(profile, diet=None, allergens=()):
+    """The profile plus an allergy or a diet that the user named in the chat. It can only forbid more: it
+    never removes an allergen, and it never changes to a looser diet."""
+    diets = (normalize_diet(profile["diet"]), normalize_diet(diet or profile["diet"]))
+    return {**profile, "diet": max(diets, key=_STRICTER.index),
+            "allergens": normalize_allergens([*profile["allergens"], *allergens])}
+
+
 def needs_reconfirm(total):
     """Above ₹2,000 (not at it) the user must say yes twice: preview_order sets the flag, and
     place_order refuses unless the caller also sends confirm_large_order=true."""

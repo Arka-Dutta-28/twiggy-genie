@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from genie.agent import Session, _place_order_gate, run_turn
+from genie.agent import YES, Session, _place_order_gate, run_turn
 
 
 def call(name, raw=None, **args):
@@ -120,6 +120,14 @@ class Prompt(Base):
             self.assertIn(rule, llm.seen[0][0]["content"])
 
 
+    def test_a_saved_allergy_is_in_the_next_prompt(self):
+        self.tools = lambda name, args: {"diet": "veg", "allergens": ["peanut"]}
+        llm = ScriptedLLM(use(call("save_to_profile", allergens=["peanut"])), say("Saved."))
+        self.turn("no peanuts, I am allergic", llm)
+        self.assertNotIn('"allergens": ["peanut"]', llm.seen[0][0]["content"])
+        self.assertIn('"allergens": ["peanut"]', llm.seen[1][0]["content"])
+
+
 class YesGate(Base):
     def preview(self):
         self.turn("dosa", ScriptedLLM(use(call("add_to_cart", dish_id="D0001")), use(call("preview_order")), say("Total 343. Reply yes.")))
@@ -132,7 +140,7 @@ class YesGate(Base):
 
     def test_blocked_without_a_plain_yes(self):
         self.preview()
-        for reply in ["yes but make it two", "maybe", "ok"]:
+        for reply in ["yes but make it two", "maybe", "ok", "haan do kar do"]:  # the last one: yes, make it two
             llm = ScriptedLLM(place_with_preview_id, say("ok"))
             self.turn(reply, llm)
             self.assertIn("blocked", llm.seen[1][-1]["content"], reply)
@@ -151,6 +159,21 @@ class YesGate(Base):
         for fact in ("O1", "Dosa Point 1", "₹343", "31 minutes"):
             self.assertIn(fact, ev[-1]["text"])
         self.assertEqual(self.s.messages[-1], say(ev[-1]["text"]))  # the model reads it in the next turn
+
+    def test_which_words_are_a_yes(self):
+        for text in ("yes", "Yes please!", "yes, place the order", "go ahead", "haan", "ji haan", "haan kar do",
+                     "Haan, order kar do.", "order kardo", "kar do", "हाँ"):
+            self.assertTrue(YES.match(text), text)
+        for text in ("no", "nahi", "ok", "sure", "please", "!", "do kar do", "haan do kar do", "order mat kar do",
+                     "haan lekin paneer wala", "yes, cancel it", "place the order for two"):
+            self.assertFalse(YES.match(text), text)
+
+    def test_a_hinglish_yes_orders_and_gets_a_hinglish_reply(self):
+        self.preview()
+        ev = self.turn("haan kar do", ScriptedLLM(place_with_preview_id))
+        self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1"}])
+        for fact in ("O1", "Dosa Point 1", "₹343", "31 minute mein"):
+            self.assertIn(fact, ev[-1]["text"])
 
     def test_a_yes_counts_only_for_the_preview_the_user_saw(self):
         made_up = use(call("place_order", confirmation_id="cnf_9", confirm_large_order=True))
@@ -191,6 +214,13 @@ class LargeOrder(Base):
         self.assertEqual(self.s.messages[-1], say(ev[-1]["text"]))
         self.turn("yes", llm)
         self.assertEqual(self.tools.orders, [{"confirmation_id": "cnf_1", "confirm_large_order": True}])
+
+    def test_the_second_yes_is_asked_in_hinglish_after_haan(self):
+        self.preview_big()
+        text = self.turn("haan", ScriptedLLM())[-1]["text"]
+        self.assertIn("₹2,401", text)
+        self.assertIn("ek baar aur haan", text)
+        self.assertEqual(self.tools.orders, [])
 
     def test_the_gate_sets_the_flag_only_after_a_first_yes(self):
         """Without the flag the server refuses (test_contract), so this holds even if run_turn's own check breaks."""
