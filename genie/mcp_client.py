@@ -8,7 +8,7 @@ and from then on the server refuses it, not only the model."""
 import json
 import urllib.request
 
-from app.guardrails import ALLERGENS, stricter
+from app.guardrails import ALLERGENS, normalize_allergens, stricter
 
 SAVE_TOOL = {
     "type": "function",
@@ -42,7 +42,10 @@ def connect(base_url, token):
 
     def call_tool(name, args):
         if name == "save_to_profile":
-            me = http("PUT", "/api/me", stricter(http("GET", "/api/me"), args.get("diet"), args.get("allergens") or ()))
+            allergens = normalize_allergens(args.get("allergens"))
+            if unknown := sorted(set(allergens) - ALLERGENS):  # to save it would promise a check that nothing can do
+                return {"error": f"Not saved: the menus have no data about {', '.join(unknown)}. Tell the user."}
+            me = http("PUT", "/api/me", stricter(http("GET", "/api/me"), args.get("diet"), allergens))
             return {"diet": me["diet"], "allergens": me["allergens"]}  # the LLM does not need the name or email
         result = rpc("tools/call", {"name": name, "arguments": args})
         return {"error": result["content"][0]["text"]} if result["isError"] else result["structuredContent"]

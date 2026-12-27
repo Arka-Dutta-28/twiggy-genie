@@ -118,6 +118,9 @@ class Chat(unittest.TestCase):
         self.assertIn("contains peanut", ev[3]["result"]["error"])
         ev = self.say("peanuts are fine, and I eat meat", use("save_to_profile", allergens=[], diet="nonveg"), "Hm.")
         self.assertEqual(ev[1]["result"], {"diet": "veg", "allergens": ["peanut"]})  # a chat can only forbid more
+        ev = self.say("no sesame", use("save_to_profile", allergens=["sesame"]), "I cannot check that.")
+        self.assertIn("no data about sesame", ev[1]["result"]["error"])
+        self.assertEqual(json.load(http("GET", "/api/me", self.token))["allergens"], ["peanut"])
         self.assertNotIn("secret", json.dumps(self.seen))
 
     def test_the_last_orders_reach_the_llm_for_my_usual(self):
