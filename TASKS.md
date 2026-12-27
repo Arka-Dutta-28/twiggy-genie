@@ -26,19 +26,18 @@ Take one: put your name in Owner, work on `agent/<name>` in your worktree, set S
 | T7f | M4: a reply can be cut. Intent 10: the order was placed, but the reply was only "Order". We cannot know if the model or the stream stopped early | lead | main | done 25 Dec (ca52735): the code writes the receipt from the server's result, and the model does not run after an order. In run 4 all 21 orders have a full receipt (12 of 20 in run 3) |
 | T7g | M4: a false reason. Intents 17 and 24 say "There is no Chinese food here", while `hidden_by_profile` is 85 and 17. The same false reason was there on 23 Dec, before the phrase of T7c | lead | main | done 25 Dec (e382b81): if the profile hides the food, Genie names the diet and every allergy. In run 4 the reason is true in 5 of 5 such refusals (3 of 5 in run 3) |
 | T2a | M2: `min_rating` left out the restaurants with exactly that rating, such as 4.7 (a rating is a 4-byte float, stored a little below 4.7). 59 of the 120 restaurants have such a rating. Found on 25 Dec: 80 random searches on the live link, compared with a separate calculation from the dataset; 4 were different | lead | main | done 25 Dec: one cast and one test, which fails on the old code |
+| T10 | Last review and improvements, asked by Arka: M5 allergy or diet from the chat (`save_to_profile`), G2 "my usual", G3 order status in the chat, bonus Hinglish and voice, two missing tests, a clean start for the shared demo logins | Claude (portfolio chat) | main | done 27 Dec (3cb0d39 to da77c62), tests with 15 breaks on purpose |
+| T11 | M4: a vague answer to Genie's question put a dish in the cart. Found by Arka on the live page. Also: no way to empty the cart by hand, the same old dosa again and again, and errors when the eval and the page share the free key | Claude (portfolio chat) | main | done 27 Dec (d3b289f, 17242f3, c99e13a, 3396647): replayed with the real model. Four vague messages in a row leave the cart empty, and an old dosa makes room for the new dish |
 
 ## Submission checklist
 Everything under "Submission" in BRIEF.md, and:
-- [ ] **Make the GitHub repo public again.** It is private since 23 Dec, and the brief needs a public repo. Check the link in an incognito window before you submit.
+- [x] **Make the GitHub repo public again.** It was private from 23 to 27 Dec, and the brief needs a public repo.
 - [x] **Correct the website link on the GitHub page.** Done on 27 Dec. It opens https://twiggy-genie-ten-zeta.vercel.app.
 
 ## Later (serves no item in rule 1 of AGENTS.md, so nobody builds it yet)
-- G2 preference memory, G3 live order tracking, one bonus (Hinglish is the cheapest). Was T10.
+- Group orders, suggestions by time or weather.
 - Genie page: keep the chat after a reload (team built it, then took it out on 23 Dec). An icon for the browser tab.
 - Genie: when the food is not there, pick a dish of the same kind. In run 4 it chose a dessert in place of fried rice.
-- Genie: if the user names an allergy that the profile does not have, say that only the profile is enforced.
-- Genie: "haan kar do" and "order kar do" are not a yes for the code, so the user must say "haan" again. Genie understands Hinglish, but answers in English.
-- Tests: two guards have none, the expiry check of the login token (`user_for_token`) and the cart lock (`_lock_user`).
 
 ## Merge notes
 

@@ -28,7 +28,7 @@ flowchart TB
     genie -->|"chat history"| db
 ```
 
-Genie has no private way to the cart. It sends the user's own token to `/mcp`, so the server refuses the same things for Genie and for Claude Desktop. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) follows one request through the code for each part.
+Genie has no private way to the cart. It sends the user's own token to `/mcp`, so the server refuses the same things for Genie and for Claude Desktop. Genie has two tools of its own: `ask_user`, which never leaves the loop, and `save_to_profile`, which uses the same profile route as the page. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) follows one request through the code for each part.
 
 ## Data model
 
@@ -117,7 +117,9 @@ erDiagram
 |---|---|---|---|
 | Safety checks in code | Rules in the prompt only | A prompt is a request to the model. A user of Claude Desktop never sees our prompt | One more call per order, `preview_order` |
 | Genie calls `/mcp` over HTTP | Direct function calls | Genie gets the same tools, token and refusals as every other client | One more request per tool call: 50 to 330 ms in the live test |
-| Order status from the clock | A background worker | Nothing runs between two requests on a free serverless host | The server cannot push a status. The client asks with `track_order` |
+| An allergy from the chat is saved to the profile | A note in the chat only | The server knows the profile, not the chat. After one call, code enforces it (D15) | The profile changes because of a chat message. Genie says so, and the page shows it |
+| Voice in the browser | A speech service | No key, no cost and no new server code. A spoken yes meets the same checks as a typed one (D16) | Firefox has no speech recognition, so it shows no button |
+| Order status from the clock | A background worker | Nothing runs between two requests on a free serverless host | The server cannot push a status. A client asks with `track_order`, and Genie's page asks twice a minute after an order |
 | A stateless MCP server with JSON answers | Sessions with a long stream | Any copy of the app can answer any request | The server cannot send a message first |
 | Random tokens in the database | JWT | There is no signing key to leak, and one deleted row ends a token | One database read per request |
 | Vercel and Neon | Render | Vercel does not sleep after quiet minutes, and Neon's free database has no 30-day limit (D3) | 4 CPU hours a month |
@@ -126,7 +128,7 @@ erDiagram
 | One restaurant per cart | Several | One kitchen gives one ETA (D6) | The user must empty the cart to change the restaurant |
 
 **Known limits**
-- The code enforces the allergens and the diet in the profile. If the user writes an allergy only in the chat, only the model can avoid it. It did in 3 of 3 trials on 25 Dec, but that is not a rule. So an allergy belongs in the profile.
+- The code enforces the allergens and the diet in the profile. If the user names an allergy only in the chat, Genie first saves it to the profile (`save_to_profile`), and then the server enforces it for every client. The model must make that one call. If it does not, only the model avoids the food in that chat. A chat can only forbid more: to remove an allergy, the user edits the profile on the page.
 - A user can order from another city. The ETA shows the distance (D8).
 - The user's location is the centre of their city, not their address (D7).
 - The filter for injected text is a list of patterns. It finds all 8 bad descriptions in the dataset and changes none of the other 112. A new style of text can pass it, but the confirmation id, the address and the open or closed check do not depend on text.

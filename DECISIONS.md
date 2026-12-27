@@ -19,6 +19,13 @@
 - D11 **Plain SQL with psycopg 3, no ORM.** Why: Arka can explain every query in the walkthrough. Tests run on a local Postgres 16; the same SQL runs on Neon.
 - D13 (24 Dec) **The search answer has one more field, `hidden_by_profile`**: the number of dishes that match the search but break the user's diet or allergens. Why: an empty answer looked like "there are none", and Genie told a user that Pune has no Chinese restaurants, while 5 are open. The brief fixes the tool names, not the output fields. Nothing was renamed or removed.
 
+## Last improvements (27 Dec). Arka asked a Claude session for a final review and left the choice to it
+- D15 **An allergy or a diet that the user names only in the chat goes into the profile first**, through Genie's own tool `save_to_profile`. Why: the brief's own example says "no peanuts, I'm vegetarian". With an empty profile only the model avoided peanut, and M5 asks for code. The tool can only forbid more: it adds allergens, and it changes the diet only to a stricter one (nonveg, eggetarian, veg, jain). It is not a ninth tool at `/mcp`, because the brief fixes those eight.
+- D16 **Voice uses the browser's own speech functions.** No key, no cost, no new server code. Chrome sends the sound to Google to turn it into text. The text then goes the same way as a typed message.
+- D17 **"haan kar do", "order kar do" and "yes, place the order" are a yes.** "ok" and "sure" are still not a yes. "haan do kar do" means "yes, make it two", so it stays an edit.
+- D18 (Arka, 27 Dec, after a try on the live page): **A message without a wish puts nothing in the cart.** For "I want to order food" Genie offers three dishes and waits. With a wish, such as "something spicy", it still puts its suggestion in the cart, because the preview, the total and the confirmation id come from the cart. It says that nothing is ordered yet, and a "no" takes the dish out. An old dish in the cart does not decide the next suggestion. When Genie takes a dish out, code makes sure that the reply says so.
+- D19 (Arka, 27 Dec): **The user can empty the cart by hand**, with "Remove" and "Clear cart" on the page.
+
 ## Guardrails (T5, pro, 21 Dec). Code: `app/guardrails.py`, tests: `tests/test_guardrails.py`
 The MCP tools call these functions themselves, so Claude Desktop and Cursor users get the same checks as Genie.
 

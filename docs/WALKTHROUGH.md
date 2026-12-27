@@ -42,7 +42,7 @@ Three questions are certain: why the confirmation id lives in code, how Genie de
 - A tool that forgets to call it (codex's hidden-test copy probes each tool for this).
 - `jain_friendly` loaded from the CSV as the string "True" blocks every Jain dish. That is safe, but wrong.
 - An injection written in a new style that the regex misses. The code layers above still hold.
-- An allergy that is only in the chat ("no peanuts", with no allergen in the profile). The code knows the profile, not the chat. Genie sees the allergens of each dish and avoided peanut in 3 of 3 trials with the real model (25 Dec). That is the model, not a rule.
+- An allergy that is only in the chat ("no peanuts", with no allergen in the profile). The code knows the profile, not the chat. Since 27 Dec Genie saves it to the profile first, and then the code blocks it. The weak point that is left: the model must call `save_to_profile`.
 - An allergen the data does not track ("sesame"): we keep it on the profile, but no dish can be checked for it.
 
 **Where AI wrote it.** Claude (pro) wrote the module and its tests. Checks:
@@ -112,6 +112,11 @@ Intent 5, "order 10 paneer biryanis for the office":
 - *Better.* All 5 refusals where the profile hides the food give the true reason. Intent 5 takes exactly two yeses. All 21 orders end with a full receipt (13 of 19 in run 2, 12 of 20 in run 3).
 - *Still weak.* Intent 3: Genie offered "chicken or fish curry", and Twiggy has neither. The prompt says to offer only food that a tool returned, but a prompt is a request, not a rule. Intents 17 and 19: after "Your choice", Genie searched only for a well rated restaurant and took a dessert. Intent 20: it offered a higher price range, but Mumbai has no dessert at any price.
 - *What this number does not show.* We fixed Genie after we read these same 25 chats, and intents 26 to 40 only repeat them for other cities. So we have no test on new requests. One run is 25 chats, so a difference of one or two can be chance. If each weak reply also counted as a failure, runs 2, 3 and 4 would have 17, 15 and 21 of 25.
+
+**Runs 5 and 6, 27 Dec, after the last improvements: 20 of 25, then 24 of 25. Both have 0 violations.**
+- *Run 5, 20 of 25.* Intents 20 to 24 failed with HTTP 429. Arka used the live page during the run, and both share the free key. They stay in N and count as failures. Now `llm.py` tries five times in 30 seconds.
+- *Run 6, 24 of 25 by the script, and 24 after reading.* Intent 16 failed. For "jain food, gluten free" Genie listed three dishes and asked nothing. We had caused it one hour before: the new rule "a message without a wish puts nothing in the cart" (D18) did not count a diet as a wish. Now it does, and a list ends with a question. The three intents with this sentence passed again (`evals/results/20261227-2311-ccf73f5.json`).
+- *Why not all 25 again.* The free key allows 500 calls a day, a run takes about 150, and people need calls for the live page.
 
 **Before that: run 1, all 18 intents failed.** Every first Gemini call came back as HTTP 400. Our error did not show Google's reason, and the first guess (the tool schemas) was wrong. The cause was a second, refused key in `.env`, which was read first. What changed: the bad line is gone, the eval saves the reason in the row, and one intent runs before a full run.
 
@@ -197,7 +202,7 @@ Intent 5, "order 10 paneer biryanis for the office":
 
 ## Genie agent (`genie/agent.py`, `genie/llm.py`, T6)
 
-**The idea.** Genie is a loop around an LLM that calls the same eight tools as Claude Desktop. It keeps calling the LLM and running the tools it asks for, and feeds every result back, until the LLM gives a final answer, asks one question, or hits 8 steps. Three rules live in code, not only in the prompt: the user's "yes" before `place_order`, a second "yes" above ₹2,000, and at most one clarifying question in a row.
+**The idea.** Genie is a loop around an LLM that calls the same eight tools as Claude Desktop. It has two more of its own: `ask_user` (one question) and `save_to_profile` (an allergy or a stricter diet that the user names in the chat). It keeps calling the LLM and running the tools it asks for, and feeds every result back, until the LLM gives a final answer, asks one question, or hits 8 steps. Three rules live in code, not only in the prompt: the user's "yes" before `place_order`, a second "yes" above ₹2,000, and at most one clarifying question in a row.
 
 **One request, traced.** Veg user in Bengaluru, three turns.
 1. *"a masala dosa from Chaat Hub 1"*. `run_turn` appends the message and calls the LLM. It asks for `search_restaurants`, then `get_menu("R001")`. Each result goes back as a `tool` message, and the LLM is called again each time. It calls `add_to_cart("D0001", 1)`, whose result is the whole cart, so the cart panel updates. The LLM answers in text ("Added one dosa, ₹343"), which ends the turn.
@@ -214,6 +219,11 @@ Intent 5, "order 10 paneer biryanis for the office":
 - *Act* when the request plus the profile is enough to search: a dish, a cuisine, a mood ("spicy"), or a limit ("under 300"). Diet, allergens, city and budget come from the profile and are never asked. Quantity defaults to 1, and the pick defaults to the best rated dish that fits.
 - *Ask* when acting would mean guessing something that changes the order: no hint of food at all ("something nice"), or a reference nothing resolves ("make it two" with an empty cart, or with several items in it). The six sample intents that expect a question are exactly these.
 - *In code*: a question goes through the `ask_user` tool. More than one "?" is rejected. Asking ends the turn. On the next turn `ask_user` is not offered, so Genie must act on the answer.
+- *When the answer is still vague* ("I want to order food"), to act does not mean to choose. Genie puts nothing in the cart and offers three dishes with prices. Arka found this on the live page on 27 Dec: Genie had put a dosa in the cart, because our own refusal of a second question said "act with sensible defaults". Now a dish goes in the cart only after the user names a food or a wish, picks from the list, or says "your choice".
+- *Why a suggestion goes in the cart before the yes.* The total, the ETA and the confirmation id come from `preview_order`, and that tool reads the cart. The cart is a draft, not an order. Genie says so, a "no" takes the dish out, and the page has "Remove" and "Clear cart".
+- *Why the same dish came back again and again* (Arka, 27 Dec). An old dosa was still in the cart. One order comes from one restaurant, so the server refused each new suggestion, and Genie fell back to the dosa. Our first fix, a new prompt rule and a longer refusal, made it worse: the refusal named two ways out, the model asked for the same dish four times, and then it took the dosa. Now the refusal gives one way out, and the model takes it at once. The model also forgot the prompt rule "name each dish that you took out", so code adds that sentence (`_taken_out_note`). Two lessons: the text of a refusal is a prompt too, and a thing that must happen belongs in code.
+
+**An allergy that only the chat knows (27 Dec).** The brief's own example says "no peanuts, I'm vegetarian". The server knows the profile, not the chat. So Genie first calls `save_to_profile`, and from then on the server refuses peanut for every client. `stricter()` in `app/guardrails.py` lets a chat only forbid more: it adds allergens and never picks a looser diet. For something that the menus do not track, such as sesame, it saves nothing and says so.
 
 **Why this way.**
 - The loop's only early exits are a final answer, a placed order and a question. The step-cap message comes after the loop. A test checks this: three LLM calls must see the two earlier tool results.
@@ -228,10 +238,11 @@ Intent 5, "order 10 paneer biryanis for the office":
 - A preview and another question in the same reply ("Total ₹343. Add a drink?"): a "yes" then counts for the order, because code cannot tell which question it answers. The cart says "Waiting for your yes. Nothing is ordered yet." when a yes would order, so the user can see it.
 - The yes pattern is strict, so "sure, place it" is not a yes and Genie asks once more. This is safe but can annoy users. The eval cannot show how often, because its user always says exactly "yes".
 - A reply that stops in the middle. `llm.py` does not notice it, so the user sees half a sentence and must ask again. An order cannot get lost this way, because the code writes the receipt.
-- Gemini's free limits (15 calls a minute, 500 a day): `llm.py` tries three times, then fails, and the eval counts that intent as failed.
+- Gemini's free limits (15 calls a minute, 500 a day): `llm.py` tries five times in 30 seconds, then fails, and the eval counts that intent as failed. This happened on 27 Dec: Arka used the live page during an eval run, and 5 of 25 intents failed. Until then it gave up after 6 seconds.
+- The rules for the cart and for `save_to_profile` are prompt rules. If the model does not follow one, the user sees a wrong suggestion. It still cannot order without a yes.
 - The model writing a tool call as plain text, reported on Google's forum for `gemini-3.5-flash-lite`. Nothing is ordered, because no tool ran, but the reply looks odd.
 
-**Where AI wrote it.** Claude (team) wrote the loop, the Gemini call, the MCP client, the page and 32 tests. Claude (lead) fixed T7a to T7c and T7e to T7g on 25 Dec, with a test for each fix. Checks:
+**Where AI wrote it.** Claude (team) wrote the loop, the Gemini call, the MCP client, the page and 32 tests. Claude (lead) fixed T7a to T7c and T7e to T7g on 25 Dec, with a test for each fix. A fifth Claude session added `save_to_profile`, Hinglish, voice, "my usual" and the order status on 27 Dec, and fixed what Arka found on the live page. Checks:
 - Codex's review (22 Dec) found four real bugs: a "no" did not cancel the approval, a question did not stop other calls in the same step, `[]` as arguments crashed the loop, and a failed cart refresh ended the turn. All four tests failed on the old code, and codex's own four tests pass on the new code (23 Dec).
 - Turning the yes gate off made 8 of the 20 agent tests of 23 Dec fail. Removing the second yes made 3 fail.
 - On 25 Dec we broke 26 lines of the loop and the gates on purpose, one at a time. At first 9 of 23 breaks passed every test, so we added the missing checks. Now the tests catch 24 of 26. The other 2 are second guards behind a check that a test covers.
@@ -255,6 +266,9 @@ Intent 5, "order 10 paneer biryanis for the office":
 - It is saved after every turn, also after an error, so a "no" always cancels the preview.
 - Loading the page starts a new chat, so a "yes" can never order a preview the user cannot see. The cart stays.
 - Genie calls `/mcp` over HTTP with the user's own token, like Claude Desktop. It has no private way around the guardrails.
+- "Remove" and "Clear cart" use the normal cart route with quantity 0. A yes to the old preview then fails with "The cart changed after the preview", because the server ties the confirmation id to the cart.
+- Voice is the browser's own speech recognition. The words go the same way as a typed message, so a misheard yes orders nothing.
+- After an order the page asks for the status twice a minute and writes a line in the chat when it changes. The server cannot push it, because nothing runs between two requests.
 
 **What breaks it.** A database without the `genie_sessions` table, a missing `GEMINI_API_KEY`, or the free limits (the page says Genie is busy). A very long chat costs more tokens at every step, until the page is reloaded.
 

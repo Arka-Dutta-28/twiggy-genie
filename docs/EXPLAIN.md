@@ -81,16 +81,22 @@
 - *Act* when the request plus the profile is enough to search. A dish, cuisine, mood or constraint counts. Diet, allergens, city and budget come from the profile, so Genie never asks for them. Quantity defaults to 1, and the pick defaults to the best rated dish.
 - *Ask* only when acting would mean guessing something that changes the order: no hint of what to eat ("something nice"), or a reference that the cart and the chat do not resolve ("make it two" with an empty cart, or with several items in it). The six "make it two" and "something nice" intents expect exactly this.
 - *How the code enforces it.* Questions go through a local tool, `ask_user(question)`. The code rejects a question with more than one `?`. Asking ends the turn, and no other call in the same step runs. On the next turn `ask_user` is not offered at all, so Genie cannot ask twice in a row and must act on the answer.
+- *A vague answer (27 Dec).* Arka wrote "I want to order" on the live page, and then "I want to order food". Genie put a dosa in the cart. The cause was our own code: the second question was refused with the text "act with sensible defaults". Now the refusal and the prompt say: nothing goes in the cart until the user names a food or a wish, picks from a list, or leaves the choice to Genie. Until then Genie offers three dishes. This is a rule for the model. The code guarantees less, but the important part: without a yes, nothing is ordered.
+- *An old dish in the cart (27 Dec).* Arka also saw the same dosa again and again. One order comes from one restaurant, so the server refused Genie's new suggestion, and Genie fell back to the restaurant of the old dish. Two things changed. The refusal now gives one way out: take the old dish out first. And when a dish leaves the cart, code adds a sentence such as "I took Mysore Masala Dosa out of your cart", if the model did not name it (`_taken_out_note` in `genie/agent.py`).
 
 **The "yes" gate (in code).** `place_order` never reaches the server unless all four checks pass (`_place_order_gate`):
 1. a `preview_order` succeeded and nothing changed the cart after it (`add_to_cart` clears the preview);
 2. that preview was shown in an *earlier* turn, so it cannot be previewed and placed in one breath;
-3. the user's whole message is a yes ("yes", "haan", "go ahead"). "yes but make it two" is an edit, not a yes;
+3. the user's whole message is a yes ("yes", "haan kar do", "yes, place the order"). "yes but make it two" is an edit, not a yes. So is "haan do kar do", because it means "yes, make it two";
 4. the confirmation id is the one from that preview.
 
 A message that is not a yes ("no", "what's the ETA?") drops the preview at the start of the turn, so a later yes to some other question fails check 1. If a check fails, the LLM gets `{"error": "blocked", "reason": ...}` back and must ask again. The server checks the confirmation id as well (T4). It cannot know whether a human said yes, so only Genie can check that.
 
 **Second yes above ₹2,000.** A preview is big when the server sends `needs_reconfirm` or the total is above 2000. On the first yes to a big preview, `run_turn` stores the yes and asks for the second one itself, with the total. The LLM does not run in that turn. On the next yes the LLM calls `place_order`, and only then does the gate add `confirm_large_order: true`. It strips that flag from whatever the LLM sends, so the LLM can never skip the second yes. Before 25 Dec the LLM asked for the second yes, and the user sometimes had to say it three times (T7a).
+
+**Hinglish (27 Dec).** The model answers in Hinglish when the user writes Hinglish: one prompt line. The code writes two replies itself, the second yes and the receipt, so `HINGLISH` picks their language from the words of the yes. The first version of the prompt line made Genie answer an English message in Hinglish. A trial with the real model showed it, and the line now says "Answer in English. Only when ...".
+
+**"My usual" (27 Dec, G2).** `load_session` in `genie/web.py` puts the last three orders into the prompt, with the dish ids. The eval's users have no orders, so the eval does not test this.
 
 **Why this way.** Gemini accepts the OpenAI chat format, so the LLM call is one thin POST. The LLM and the tools are plain functions passed in, so the tests need no network and cost nothing.
 
@@ -110,7 +116,7 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 - A piece with a function name starts a new tool call, and a piece without one continues the last call. The usual way is to match on `index`, but people report that Gemini leaves it out.
 - Output tokens are total minus prompt. `completion_tokens` can leave out the model's thinking, which is billed, so the eval's cost would come out too low.
 
-**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2 and 4 seconds, then the page says Genie is busy. Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. In the live test of 23 Dec, all six tool calls were real. A reply that stops in the middle is not noticed here: the user sees half a sentence. That is why the code writes the receipt after an order.
+**What breaks it.** The free limits (15 calls a minute, 500 a day): it tries again after 2, 4, 8 and 16 seconds, then the page says Genie is busy. (Until 27 Dec it gave up after 6 seconds. That evening the eval and Arka used the same key at the same time, and both got errors.) Google's forum also has reports of this model writing a tool call as plain text. Then nothing is ordered, because no tool ran, but the user sees odd text. In the live test of 23 Dec, all six tool calls were real. A reply that stops in the middle is not noticed here: the user sees half a sentence. That is why the code writes the receipt after an order.
 
 **Where AI wrote it and how it was checked.** Claude (team), from Google's docs and forum, not from memory. 3 tests without the network. First real replies on 23 Dec, on the live link: three messages, 9 calls, text in pieces.
 
@@ -118,7 +124,9 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 
 **What it does.** `connect(base_url, token)` returns the tool list in the LLM's format, and `call_tool(name, args)`. Each call is one POST to `/mcp` with the user's own token. A refusal becomes `{"error": "<the server's sentence>"}`, so the LLM can read why and tell the user.
 
-**Why this way.** Genie goes through `/mcp` like Claude Desktop does, so the same guardrails and the same per-user token apply. My first version used the MCP SDK, which is async, so it needed a background thread and 69 lines. Our server keeps no session and answers in JSON, so 26 lines of plain requests do the same. A general MCP client says hello first (`initialize`). Our server does not need that, so Genie skips it.
+**Why this way.** Genie goes through `/mcp` like Claude Desktop does, so the same guardrails and the same per-user token apply. My first version used the MCP SDK, which is async, so it needed a background thread and 69 lines. Our server keeps no session and answers in JSON, so a few plain requests do the same. A general MCP client says hello first (`initialize`). Our server does not need that, so Genie skips it.
+
+**`save_to_profile` (27 Dec).** Genie's own tool, not one of the eight at `/mcp`. The user says "no peanuts" and the profile has no allergy: the model calls it first, it reads the profile, adds the allergen and saves it with the same route as the page. From then on `add_to_cart` refuses peanut for every client. `stricter()` in `app/guardrails.py` makes sure that a chat can only forbid more: "peanuts are fine" removes nothing. The dataset tracks seven allergens. For any other, such as sesame, the tool saves nothing and says so, because a saved word that no code can check is a false promise. The weak point: the model must make the call.
 
 **What breaks it.** A `/mcp` that keeps sessions or streams its answers. The page tests use the real `/mcp`, so they would fail at once.
 
@@ -132,7 +140,7 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 - *The chat is stored in Postgres* (`genie_sessions`, one row per user), not in memory. On Vercel the next message can reach another copy of the app. That copy would not know what "it" means in "make it two", or that a preview is waiting for a yes.
 - *It is saved at the end of every turn, also after an error or a closed tab.* So a "no" cancels the preview even when Gemini fails right after it.
 - *Loading the page starts a new chat; the cart stays.* The page sends `new: true` with its first message. Otherwise a "yes" on an empty page could order a preview the user can no longer see.
-- *The LLM gets diet, allergens, city and budget, and never the name or email.* The delivery address does reach it, inside `preview_order`'s result.
+- *The LLM gets diet, allergens, city, budget and the last three orders, and never the name or email.* The delivery address does reach it, inside `preview_order`'s result.
 
 **What breaks it.** A database without the new table: run `python -m db.seed` once on each. No `GEMINI_API_KEY`: the page says something went wrong, and the server log names the key. Two tabs at once: the last one saved wins, but a double order is still impossible, because the server uses each confirmation id once.
 
@@ -141,5 +149,11 @@ A message that is not a yes ("no", "what's the ETA?") drops the preview at the s
 **What it does.** One file with plain HTML, CSS and JavaScript: one form for log in, sign up and profile; the chat; one line per tool call, which opens to the full result; and the cart. The cart is drawn from the tool results themselves. "Waiting for your yes" shows only while the server holds a preview, so it is a fact from the code, not the LLM's words.
 
 **Why this way.** No framework and no build step, so I can explain every line. It reads the stream with `fetch`, because the browser's `EventSource` cannot send a bearer token. All text goes in through `textContent`, never as HTML, so a dish name cannot inject a tag.
+
+**The cart (27 Dec).** "Remove" and "Clear cart" use the route that every client has: quantity 0 removes a dish. If a preview waits for a yes, that yes cannot order any more, because the server ties the confirmation id to the cart that the user saw.
+
+**Voice (27 Dec, bonus).** The Speak button uses the browser's own speech recognition. One recording sends one message, at its end, because Chrome on a phone can report the same words several times. We tested it in Chrome: it heard an English sentence almost word for word, and "haan kar do" as "han cartoon". The words go into the text box and are sent like a typed message, so a spoken "yes" meets the same four checks. A spoken message gets a spoken reply. A browser without speech recognition, such as Firefox, shows no button. Chrome sends the sound to Google to turn it into text.
+
+**Live tracking (27 Dec, G3).** After an order, `follow()` asks `GET /api/orders/{id}` every 30 seconds and writes a line in the chat when the status changes. It is not a push: nothing runs on the server between two requests, so nothing could send it. One failed request changes nothing, and the page asks again.
 
 **Where AI wrote it and how it was checked.** Claude (team) wrote both files. 9 tests run a real server with the real `/mcp` and Postgres, and a scripted LLM. Then a real browser, desktop and phone size: order, "make it two", "no" then a stray "yes", two yeses for ₹2,401, the peanut refusal, a question, a reload during a preview, a changed profile, a wrong password. The browser showed what tests could not: the peanut tick box sat next to the word "gluten". Fixed.
