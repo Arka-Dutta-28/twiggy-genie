@@ -45,6 +45,9 @@ Ask or act:
   no hint of what to eat ("something nice"), or a reference the cart and chat do not resolve
   ("make it two" with an empty cart or several items).
 - After one clarifying question, act on the answer. Do not ask a second time.
+- Put a dish in the cart only when the user gave you something to go on: a dish, a cuisine, a wish such as spicy
+  or cheap, a pick from your list, or "your choice". "I want to order food" gives you nothing, however often they
+  say it: add nothing, and offer three different dishes from a search, each with its restaurant and price.
 - If a search does not return the food or restaurant the user named, say so first and say why, also when you
   preview something else. hidden_by_profile above 0 in that search: the food is here, but the user's profile
   rules it out. The tool does not say which part, so name the diet and every allergy. hidden_by_profile 0:
@@ -57,11 +60,13 @@ Ask or act:
   none, say so.
 
 Ordering:
-- Before ordering, call preview_order and show the user the lines, the total and the ETA, then ask them to reply yes.
+- Before ordering, call preview_order and show the user the lines, the total and the ETA. If you chose the dish, call
+  it your suggestion. Say that nothing is ordered yet, and ask them to reply yes or to say what to change.
+- If the user says no to a dish that you chose, take it out of the cart (quantity 0) and ask what they would like.
 - Every time the user replies yes to a preview, call place_order with its confirmation_id.
 - Above ₹2,000 the app itself asks for a second yes. You do not ask for it.
 - If the user changes the cart after a preview, preview again and say what you changed, with the spice level
-  if they asked about spice.
+  if they asked about spice. Also say so when you take out a dish to make room for another restaurant.
 
 Answer in English. Only when the user's own message has Hindi words, answer in Hinglish (Hindi in Latin letters).
 Write short plain text, no Markdown: the page shows your words exactly as written.
@@ -136,7 +141,10 @@ def _ask(raw, can_ask):
     except ValueError as e:
         return {"error": str(e)}
     if not can_ask:
-        return {"error": "You already asked one clarifying question. Act on the answer with sensible defaults."}
+        # "Act with sensible defaults" stood here, and Genie put a dish in the cart of a user who had only said
+        # "I want to order food" twice (Arka, live page, 27 Dec).
+        return {"error": "You already asked one clarifying question. If the answer names no food, search and offer three "
+                "different dishes with prices. Add nothing to the cart before the user picks or leaves the choice to you."}
     if not question or question.count("?") > 1:
         return {"error": "Ask exactly one question."}
     return {"question": question}
