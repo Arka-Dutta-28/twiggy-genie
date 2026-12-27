@@ -31,6 +31,7 @@ header { grid-area: head; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; a
 #log > * { max-width: 40rem; margin-bottom: .7rem; overflow-wrap: anywhere; }
 #log > p { white-space: pre-wrap; }
 #log > .user { width: fit-content; margin-left: auto; padding: .5rem 1rem; background: #f5bd3d; border-radius: 1rem 1rem .25rem 1rem; }
+#log > .status { color: #465b60; font-weight: 600; }
 #log[aria-busy=true]::after { content: "Genie is working"; color: #465b60; }
 summary { cursor: pointer; font: .85rem/1.6 ui-monospace, monospace; }
 pre { padding: .75rem; max-height: 18rem; overflow: auto; background: #fff; font-size: .8rem; }
@@ -263,8 +264,20 @@ function finishStep(step, {name, result: r}) {  // one line per call; it opens t
   if (r.allergens) { Object.assign(me, r); drawProfile(); }  // save_to_profile
   add(step.firstChild, "b", r.error ? r.reason || r.error : found ? `${found.length} found` : r.allergens ? "saved" : rupees(r.total), r.error && "error");
   add(step, "pre", JSON.stringify(r, null, 1));
-  if (name === "place_order" && !r.error) drawCart({lines: []});
+  if (name === "place_order" && !r.error) { drawCart({lines: []}); follow(r); }
   else if (r.lines && !r.order_id) drawCart(r);
+}
+
+// Live tracking: the server works out the status from the clock and cannot push it, because nothing runs between
+// two requests. So the page asks twice a minute and writes a line in the chat when the status changes.
+async function follow({order_id, status}) {
+  while (status !== "DELIVERED" && status !== "CANCELLED") {
+    await new Promise(wake => setTimeout(wake, 30000));
+    const now = await api("GET", `/api/orders/${order_id}`).then(r => r.json()).catch(() => ({status}));  // offline: ask again
+    if (now.status !== status) add(log, "p", `Order ${order_id}: ${now.status.toLowerCase().replaceAll("_", " ")}`, "status");
+    status = now.status;
+    log.scrollTop = log.scrollHeight;
+  }
 }
 
 function drawCart(cart) {
