@@ -84,6 +84,7 @@ pre { padding: .75rem; max-height: 18rem; overflow: auto; background: #fff; font
     <h2>Cart</h2>
     <ul id="lines"></ul>
     <p id="total"></p>
+    <button class="link" id="clear" type="button" hidden>Clear cart</button>
     <p id="wait" role="status" hidden>Waiting for your yes. Nothing is ordered yet.</p>
   </section>
   <div id="log" role="log" aria-label="Chat with Genie" tabindex="0"></div>
@@ -187,14 +188,17 @@ let spoken = false;  // a spoken message gets a spoken reply
 if (Ear) {
   const ear = new Ear();
   ear.lang = "en-IN";  // it often mishears Hindi words; a misheard yes orders nothing
-  ear.onstart = () => $("mic").textContent = "Listening";
-  ear.onend = () => $("mic").textContent = "Speak";
-  ear.onerror = e => add(log, "p", `I did not hear that (${e.error}). Try again, or type.`, "error");
-  ear.onresult = e => {
-    $("text").value = e.results[0][0].transcript;
+  let heard;
+  ear.onstart = () => { heard = ""; $("mic").textContent = "Listening"; };
+  ear.onend = () => {  // one message per recording: Chrome on a phone can report the same words several times
+    $("mic").textContent = "Speak";
+    if (!heard) return;
+    $("text").value = heard;
     spoken = true;
     $("say").requestSubmit();
   };
+  ear.onerror = e => add(log, "p", `I did not hear that (${e.error}). Try again, or type.`, "error");
+  ear.onresult = e => heard = e.results[e.results.length - 1][0].transcript;
   $("mic").onclick = () => {
     speechSynthesis.cancel();
     if ($("mic").textContent === "Speak") ear.start(); else ear.stop();
@@ -280,9 +284,25 @@ async function follow({order_id, status}) {
   }
 }
 
+// Quantity 0 removes a dish, as for every client. A yes to the old preview cannot order after this: the server ties
+// each confirmation id to the cart that the user saw.
+async function takeOut(lines) {
+  try {
+    for (const l of lines) drawCart(await (await api("PUT", `/api/cart/${l.dish_id}`, {quantity: 0})).json());
+    $("wait").hidden = true;
+  } catch (err) {
+    add(log, "p", err.message, "error");
+  }
+}
+
 function drawCart(cart) {
   $("lines").replaceChildren();
-  for (const l of cart.lines) add($("lines"), "li", `${l.quantity} x ${l.name}, ${rupees(l.line_total)}`);
+  for (const l of cart.lines) {
+    const line = add($("lines"), "li", `${l.quantity} x ${l.name}, ${rupees(l.line_total)} `);
+    add(line, "button", "Remove", "link").onclick = () => takeOut([l]);
+  }
+  $("clear").hidden = !cart.lines.length;
+  $("clear").onclick = () => takeOut(cart.lines);
   $("total").textContent = cart.lines.length ? `${cart.restaurant_name}: ${rupees(cart.total)}, about ${cart.eta_minutes} min` : "Nothing here yet.";
 }
 
