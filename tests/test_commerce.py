@@ -164,8 +164,9 @@ class Cart(unittest.TestCase):
     def test_one_restaurant_per_cart(self):
         user = make_user()
         commerce.add_to_cart(user, SAFE["id"])
-        with self.assertRaises(Refused):
+        with self.assertRaises(Refused) as refused:
             commerce.add_to_cart(user, OTHER["id"])
+        self.assertIn(SAFE["name"], str(refused.exception))  # the assistant can name the dish that is in the way
 
     def test_bad_quantity_and_unknown_dish(self):
         user = make_user()

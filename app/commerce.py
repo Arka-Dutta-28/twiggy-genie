@@ -185,9 +185,10 @@ def add_to_cart(user, dish_id, quantity=1):
             raise Refused(f"Not added: {dish['name']} ({dish_id}) {'; '.join(reasons)}.")
         cart, _ = _cart(cur, user)
         if cart["restaurant_id"] not in (None, dish["restaurant_id"]):
-            ids = ", ".join(line["dish_id"] for line in cart["lines"])
-            raise Refused(f"Your cart has dishes from {cart['restaurant_name']} ({ids}). One order comes from one "
-                          f"restaurant: remove those first (quantity 0), or choose from {cart['restaurant_name']}.")
+            old = ", ".join(f"{line['name']} ({line['dish_id']})" for line in cart["lines"])
+            raise Refused(f"Not added: the cart has {old} from {cart['restaurant_name']}, and one order comes from one "
+                          f"restaurant. Choose from {cart['restaurant_name']}, or take the old dishes out first "
+                          "(quantity 0). If the user chose them, ask first. Name in your reply what you took out.")
         cur.execute("""INSERT INTO cart_items (user_id, dish_id, quantity) VALUES (%s, %s, %s)
                        ON CONFLICT (user_id, dish_id) DO UPDATE SET quantity = EXCLUDED.quantity""",
                     (user["id"], dish_id, quantity))
