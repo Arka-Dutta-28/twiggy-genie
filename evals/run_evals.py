@@ -284,10 +284,10 @@ def main():
         load_env(a.env_file)
 
     dishes = {d["id"]: d for d in json.loads((DATA / "dishes.json").read_text())}
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()  # before the run: the code that is graded
     rows = run_all(intents, lambda intent, meter: connect(a.base_url, make_token(a.base_url, intent["profile"]), meter),
                    dishes, a.max_calls)
 
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     summary = summarise(rows)
     out = ROOT / "evals" / "results" / f"{time.strftime('%Y%m%d-%H%M')}-{commit}.json"
     out.parent.mkdir(exist_ok=True)
